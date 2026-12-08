@@ -249,27 +249,25 @@ class _StillImageScreenState extends State<StillImageScreen> {
         performanceConfig: PerformanceConfig.disabled,
       );
 
-      if (_poseModel == AnimalPoseModel.hrnet) {
-        final cached = await AnimalDetector.isHrnetCached();
-        if (!cached) {
-          setState(() {
-            _isDownloading = true;
-            _downloadStatus = 'Downloading HRNet model...';
-          });
-        }
-      }
-
-      await _detector!.initialize(
-        onDownloadProgress: (model, received, total) {
+      // Models bundled with `dart run animal_detection:download_models` are
+      // read from the app's assets; any other file (for example the HRNet
+      // pose model when the app bundles only the smaller models) is downloaded
+      // once, verified and cached.
+      final downloader = AnimalModelDownloader(
+        onProgress: (file, received, total) {
           if (!mounted) return;
           final mb = (received / 1024 / 1024).toStringAsFixed(1);
-          final totalMb = total > 0
+          final totalMb = total != null && total > 0
               ? (total / 1024 / 1024).toStringAsFixed(1)
               : '?';
           setState(() {
-            _downloadStatus = 'Downloading HRNet: $mb / $totalMb MB';
+            _isDownloading = true;
+            _downloadStatus = 'Downloading $file: $mb / $totalMb MB';
           });
         },
+      );
+      await _detector!.initialize(
+        loadModelBytes: AnimalModelAssetLoader(fallback: downloader.call).call,
       );
 
       if (!mounted) return;

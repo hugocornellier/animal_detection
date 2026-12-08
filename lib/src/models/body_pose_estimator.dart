@@ -25,9 +25,6 @@ class BodyPoseEstimator extends SingleInterpreterModel {
   static const int _bodyKeypointStart = 15;
   static const int _simccBins = 512;
 
-  static const String _rtmposePath =
-      'packages/animal_detection/assets/models/superanimal_rtmpose_s_float16.tflite';
-
   /// The pose model variant this estimator is configured for.
   final AnimalPoseModel model;
 
@@ -47,29 +44,6 @@ class BodyPoseEstimator extends SingleInterpreterModel {
 
   /// Creates a pose estimator for the given [model] variant.
   BodyPoseEstimator({required this.model});
-
-  /// Initializes the estimator by loading the TFLite model from Flutter assets.
-  ///
-  /// Only valid for [AnimalPoseModel.rtmpose]. For [AnimalPoseModel.hrnet], the model
-  /// bytes must be provided via [initializeFromBuffer].
-  Future<void> initialize(
-    PerformanceConfig performanceConfig, {
-    bool useIsolateInterpreter = true,
-  }) async {
-    if (model == AnimalPoseModel.hrnet) {
-      throw StateError(
-        'HRNet requires a downloaded model. '
-        'Use initializeFromBuffer() with bytes from ModelDownloader.',
-      );
-    }
-    await initInterpreterFromAsset(
-      _rtmposePath,
-      performanceConfig,
-      useIsolateInterpreter: useIsolateInterpreter,
-    );
-    assertSquareInputSize(interpreter!, inputSize, 'BodyPoseEstimator');
-    _allocBuffers();
-  }
 
   /// Initializes the estimator from pre-loaded model bytes.
   Future<void> initializeFromBuffer(

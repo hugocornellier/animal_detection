@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/services.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:flutter_litert/flutter_litert.dart';
 import '../util/image_utils.dart';
@@ -18,11 +17,6 @@ class SpeciesClassifier extends SingleInterpreterModel {
   /// Input spatial dimension for the classifier model (224x224).
   static const int inputSize = 224;
 
-  static const String _modelPath =
-      'packages/animal_detection/assets/models/species_classifier_float16.tflite';
-  static const String _mappingPath =
-      'packages/animal_detection/assets/models/species_mapping.json';
-
   final Map<int, String> _speciesLookup = {};
   List<String> _classNames = [];
 
@@ -31,25 +25,6 @@ class SpeciesClassifier extends SingleInterpreterModel {
 
   /// Flat 1000-class logit buffer, passed to TFLite as its ByteBuffer.
   late Float32List _outputBuffer;
-
-  /// Initializes the classifier by loading the TFLite model and species mapping
-  /// from Flutter assets.
-  Future<void> initialize(
-    PerformanceConfig performanceConfig, {
-    bool useIsolateInterpreter = true,
-  }) async {
-    await initInterpreterFromAsset(
-      _modelPath,
-      performanceConfig,
-      useIsolateInterpreter: useIsolateInterpreter,
-    );
-    assertSquareInputSize(interpreter!, inputSize, 'SpeciesClassifier');
-    _flatInput = Float32List(inputSize * inputSize * 3);
-    _outputBuffer = Float32List(1000);
-
-    final mappingJson = await rootBundle.loadString(_mappingPath);
-    _buildLookups(mappingJson);
-  }
 
   /// Initializes the classifier onto the [CompiledModel] backend from
   /// pre-loaded model bytes and mapping JSON.

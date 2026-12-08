@@ -44,7 +44,12 @@ void main() {
     expect(images, isNotEmpty, reason: 'no test images found');
 
     final detector = AnimalBodyDetector();
-    await detector.initialize(
+    // The model file is in the repository (assets/models/), not a package
+    // asset any more.
+    await detector.initializeFromBuffer(
+      File(
+        'assets/models/superanimal_ssdlite_float16.tflite',
+      ).readAsBytesSync(),
       const PerformanceConfig(),
       useIsolateInterpreter: false,
     );

@@ -5,6 +5,11 @@ pubspec.lock
 *.iml
 .idea/
 *.log
+.DS_Store
+
+# Model files: hosted in the models-v1 release and fetched by
+# AnimalModelDownloader or `dart run animal_detection:download_models`.
+assets/models/*.tflite
 
 # Exclude from pub.dev archive (referenced via GitHub URLs)
 assets/screenshots/

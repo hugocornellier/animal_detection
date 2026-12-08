@@ -1,33 +1,40 @@
 import 'dart:typed_data';
-import 'species_model_downloader.dart';
 
-/// Downloads and caches the HRNet body pose model from GitHub Releases.
+import '../animal_model_files.dart';
+import '../model_loading/animal_detection_model_downloader.dart';
+
+/// Downloads and caches the HRNet body pose model.
+///
+/// Since 5.0.0 this is a thin wrapper over [AnimalModelDownloader]: the model
+/// comes from the `models-v1` release, is checked against its SHA-256 and is
+/// kept in the shared model cache. The old `v0.0.1-models` cache folder is no
+/// longer read.
+@Deprecated(
+  'Use AnimalModelDownloader: call(), prefetch(), isCached(), remove() and '
+  'clearCache(). Removed in a future major.',
+)
 class ModelDownloader {
-  static const _downloader = SpeciesModelDownloader(
-    releaseBaseUrl:
-        'https://github.com/hugocornellier/animal_detection/releases/download/v0.0.1-models',
-    cacheSubdir: 'animal_detection/models',
-    model256Name: '',
-    model320Name: '',
-  );
+  ModelDownloader._();
 
-  /// File name of the HRNet pose model, as published in the release named by
-  /// `releaseBaseUrl`. Must match the asset name exactly; a mismatch surfaces
-  /// only as an HTTP 404 at first use, which is how the previous value
-  /// ('..._w32_256_float16.tflite') went unnoticed.
-  static const String modelHrnet = 'superanimal_hrnet_w32_float16.tflite';
-
-  static const String _hrnetFileName = modelHrnet;
+  /// File name of the HRNet pose model.
+  static const String modelHrnet = animalHrnetModelFile;
 
   /// Downloads the HRNet model if not cached, returning the raw bytes.
+  ///
+  /// [onProgress] receives (bytesReceived, totalBytes); totalBytes is -1 when
+  /// the server does not send a length.
   static Future<Uint8List> getHrnetModel({
     void Function(int received, int total)? onProgress,
-  }) => _downloader.getModel(_hrnetFileName, onProgress: onProgress);
+  }) => onProgress == null
+      ? defaultModelDownloader(modelHrnet)
+      : AnimalModelDownloader(
+          onProgress: (_, received, total) => onProgress(received, total ?? -1),
+        ).call(modelHrnet);
 
   /// Returns true if the HRNet model is already cached locally.
   static Future<bool> isHrnetCached() =>
-      _downloader.isModelCached(_hrnetFileName);
+      defaultModelDownloader.isCached(modelHrnet);
 
-  /// Deletes all cached models.
-  static Future<void> clearCache() => _downloader.clearCache();
+  /// Deletes all cached models of animal_detection.
+  static Future<void> clearCache() => defaultModelDownloader.clearCache();
 }

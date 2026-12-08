@@ -5,9 +5,11 @@ import 'package:flutter_litert/native.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import 'animal_detector_core.dart';
+import 'animal_model_files.dart';
+import 'model_loading/animal_detection_model_downloader.dart'
+    show AnimalModelDownloader, defaultModelDownloader, resolveModelBytesLoader;
 import 'types.dart';
 import 'util/image_utils.dart';
-import 'util/model_downloader.dart';
 
 class _AnimalIsolateStartupData {
   const _AnimalIsolateStartupData({
@@ -66,6 +68,14 @@ class AnimalDetector {
   });
 
   /// Creates and initializes an animal detector in one step.
+  ///
+  /// [loadModelBytes] returns the bytes of a model file by name (for example
+  /// `superanimal_ssdlite_float16.tflite`). When null, the shared
+  /// [AnimalModelDownloader] downloads each file once from the package's
+  /// `models-v1` release and caches it. Pass `AnimalModelAssetLoader().call` to
+  /// read files bundled with `dart run animal_detection:download_models`, or
+  /// any function of your own. [modelFilesFor] lists the files a configuration
+  /// needs.
   static Future<AnimalDetector> create({
     AnimalPoseModel poseModel = AnimalPoseModel.rtmpose,
     bool enablePose = true,
@@ -73,7 +83,7 @@ class AnimalDetector {
     double detThreshold = 0.5,
     PerformanceConfig performanceConfig = const PerformanceConfig(),
     PerformanceConfig? posePerformanceConfig,
-    void Function(String model, int received, int total)? onDownloadProgress,
+    Future<Uint8List> Function(String modelFileName)? loadModelBytes,
     bool useCompiledModel = false,
     Set<Accelerator> accelerators = const {Accelerator.gpu, Accelerator.cpu},
     Precision precision = Precision.fp32,
@@ -87,7 +97,7 @@ class AnimalDetector {
       posePerformanceConfig: posePerformanceConfig,
     );
     await detector.initialize(
-      onDownloadProgress: onDownloadProgress,
+      loadModelBytes: loadModelBytes,
       useCompiledModel: useCompiledModel,
       accelerators: accelerators,
       precision: precision,
@@ -121,58 +131,57 @@ class AnimalDetector {
   /// Alias retained for consistency with the previous API.
   bool get isInitialized => isReady;
 
-  /// Returns true if the optional HRNet model is already cached locally.
-  static Future<bool> isHrnetCached() => ModelDownloader.isHrnetCached();
+  /// Model files a detector with these settings loads: the body detector, the
+  /// species classifier and, when [enablePose] is true, the pose model of
+  /// [poseModel]. Use it to choose what to bundle
+  /// (`dart run animal_detection:download_models --models ...`) or to prefetch.
+  static List<String> modelFilesFor({
+    AnimalPoseModel poseModel = AnimalPoseModel.rtmpose,
+    bool enablePose = true,
+  }) => animalModelFilesFor(poseModel: poseModel, enablePose: enablePose);
 
-  /// Loads the bundled models and starts the background detection isolate.
+  /// Returns true if the HRNet model is in the default download cache.
+  @Deprecated(
+    "Use AnimalModelDownloader().isCached('superanimal_hrnet_w32_float16.tflite'). "
+    'Removed in a future major.',
+  )
+  static Future<bool> isHrnetCached() =>
+      defaultModelDownloader.isCached(animalHrnetModelFile);
+
+  /// Loads the models and starts the background detection isolate.
+  ///
+  /// [loadModelBytes] returns the bytes of a model file by name (for example
+  /// `superanimal_ssdlite_float16.tflite`). When null, the shared
+  /// [AnimalModelDownloader] downloads each file once from the package's
+  /// `models-v1` release and caches it. Pass `AnimalModelAssetLoader().call` to
+  /// read files bundled with `dart run animal_detection:download_models`, or
+  /// any function of your own. [modelFilesFor] lists the files a configuration
+  /// needs.
+  ///
+  /// The bytes are resolved on the calling isolate and sent to the worker.
   ///
   /// [useCompiledModel] opts every stage into LiteRT Next CompiledModel. It is
   /// off by default. [accelerators] and [precision] configure that backend;
   /// [performanceConfig] remains specific to the classic Interpreter backend.
   Future<void> initialize({
-    void Function(String model, int received, int total)? onDownloadProgress,
+    Future<Uint8List> Function(String modelFileName)? loadModelBytes,
     bool useCompiledModel = false,
     Set<Accelerator> accelerators = const {Accelerator.gpu, Accelerator.cpu},
     Precision precision = Precision.fp32,
   }) async {
-    final modelData = await Future.wait<ByteData>([
-      rootBundle.load(
-        'packages/animal_detection/assets/models/'
-        'superanimal_ssdlite_float16.tflite',
-      ),
-      rootBundle.load(
-        'packages/animal_detection/assets/models/'
-        'species_classifier_float16.tflite',
-      ),
+    final load = resolveModelBytesLoader(loadModelBytes);
+    final files = modelFilesFor(poseModel: poseModel, enablePose: enablePose);
+    final results = await Future.wait<Object>([
+      for (final file in files) load(file),
+      rootBundle.loadString(animalSpeciesMappingAsset),
     ]);
-    final mapping = await rootBundle.loadString(
-      'packages/animal_detection/assets/models/species_mapping.json',
-    );
-
-    Uint8List? poseBytes;
-    if (enablePose) {
-      if (poseModel == AnimalPoseModel.hrnet) {
-        poseBytes = await ModelDownloader.getHrnetModel(
-          onProgress: onDownloadProgress == null
-              ? null
-              : (received, total) => onDownloadProgress(
-                  ModelDownloader.modelHrnet,
-                  received,
-                  total,
-                ),
-        );
-      } else {
-        final data = await rootBundle.load(
-          'packages/animal_detection/assets/models/'
-          'superanimal_rtmpose_s_float16.tflite',
-        );
-        poseBytes = data.buffer.asUint8List();
-      }
-    }
+    final modelBytes = results.sublist(0, files.length).cast<Uint8List>();
+    final mapping = results.last as String;
+    final Uint8List? poseBytes = enablePose ? modelBytes[2] : null;
 
     await initializeFromBuffers(
-      bodyDetectorBytes: modelData[0].buffer.asUint8List(),
-      classifierBytes: modelData[1].buffer.asUint8List(),
+      bodyDetectorBytes: modelBytes[0],
+      classifierBytes: modelBytes[1],
       speciesMappingJson: mapping,
       poseModelBytes: poseBytes,
       useCompiledModel: useCompiledModel,

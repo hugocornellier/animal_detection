@@ -16,7 +16,7 @@ void main() {
       poseModel: AnimalPoseModel.rtmpose,
       performanceConfig: PerformanceConfig.disabled,
     );
-    await detector.initialize();
+    await detector.initialize(loadModelBytes: AnimalModelAssetLoader().call);
   });
 
   tearDownAll(() async {
