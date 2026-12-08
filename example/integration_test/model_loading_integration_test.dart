@@ -28,10 +28,6 @@ const String testFile = 'superanimal_ssdlite_float16.tflite';
 /// A second model file, also in the repository.
 const String otherFile = 'species_classifier_float16.tflite';
 
-/// A file published only as a release asset ('' when there is none). On the
-/// web the default downloader must refuse it with a clear message.
-const String releaseOnlyFile = 'superanimal_hrnet_w32_float16.tflite';
-
 /// HOOK: the model files the example app bundles in mode A. Keep it equal
 /// to what the CI step `download_models --all` writes.
 final List<String> bundledModels = AnimalModelDownloader.modelFiles;
@@ -300,18 +296,6 @@ void main() {
         throwsA(predicate((Object e) => '$e'.contains('custom loader failed'))),
       );
     });
-  });
-
-  group('web', () {
-    test('a release-only file fails with the clear web message', () async {
-      final client = _CountingClient();
-      addTearDown(client.close);
-      await _expectMessage(
-        AnimalModelDownloader(httpClient: client)(releaseOnlyFile),
-        ['CORS', '--models $releaseOnlyFile'],
-      );
-      expect(client.requests, 0);
-    }, skip: !kIsWeb || releaseOnlyFile.isEmpty);
   });
 }
 

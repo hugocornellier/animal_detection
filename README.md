@@ -167,9 +167,6 @@ load the bytes from your own server, an expansion file or anywhere else.
   `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`.
 - **iOS, Linux, Windows:** nothing to add.
 - **Web:** this package does not run on the web (it uses OpenCV through FFI).
-  For reference, the web download URL (`raw.githubusercontent.com`) serves
-  only the files kept in the repository, so the HRNet model, which is a release
-  asset only, fails there with an `AnimalModelDownloadException` that says so.
 
 Without network access the download fails with an
 `AnimalModelDownloadException` that says what to fix; bundle the models
@@ -507,7 +504,7 @@ The Dart source code is **Apache 2.0**; see [`LICENSE`](LICENSE).
 **The SuperAnimal models are an exception.**
 `superanimal_ssdlite_float16.tflite`, `superanimal_rtmpose_s_float16.tflite`
 and `superanimal_hrnet_w32_float16.tflite` (published in the `models-v1`
-release; HRNet only as a release asset) are format conversions of the Mathis Laboratory's
+release) are format conversions of the Mathis Laboratory's
 SuperAnimal checkpoints. Those weights are licensed for **academic,
 non-commercial purposes only**, and the licence is explicitly
 **non-transferable**. It also forbids using the models to deliberately harm an

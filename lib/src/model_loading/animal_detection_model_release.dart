@@ -58,5 +58,5 @@ const ModelRelease modelRelease = ModelRelease(
     'superanimal_ssdlite_float16.tflite':
         'SuperAnimal SSDLite detector: finds animal bodies.',
   },
-  releaseOnlyFiles: {'superanimal_hrnet_w32_float16.tflite'},
+  releaseOnlyFiles: {},
 );
