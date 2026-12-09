@@ -43,6 +43,59 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  integration-web:
+    name: Model loading Web (stable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # The model-loading unit tests compiled by dart2js, against the web
+      # model cache (Cache Storage).
+      - name: Run model loading unit tests in headless Chrome
+        timeout-minutes: 15
+        run: >-
+          flutter test --platform chrome
+          test/model_loading/
+          test/animal_detection_models_test.dart
+
+      - name: Install web harness dependencies
+        working-directory: test_harness/model_loading_web
+        run: flutter pub get
+
+      # Mode B with the real command: bundle one chosen file.
+      - name: Bundle one model (--models)
+        working-directory: test_harness/model_loading_web
+        shell: bash
+        run: |
+          dart run animal_detection:download_models --models superanimal_ssdlite_float16.tflite
+          test "$(ls assets/animal_detection/models/*.tflite)" = "assets/animal_detection/models/superanimal_ssdlite_float16.tflite"
+
+      # The detector needs FFI, so the example cannot run on the web; this
+      # harness drives every model-loading mode and error in a real Chrome,
+      # including downloads from raw.githubusercontent.com and Hugging Face
+      # (which proves both send CORS). Profile mode: the integration binding
+      # force-enables semantics and debug builds trip a framework assert.
+      # ubuntu-latest preinstalls a version-matched chromedriver.
+      - name: Run model loading web integration test (chromedriver)
+        working-directory: test_harness/model_loading_web
+        timeout-minutes: 20
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 &
+          flutter drive --profile \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/model_loading_web_test.dart \
+            -d web-server --browser-name=chrome \
+            || { cat build/integration_response_data.json || true; exit 1; }
+
   integration-macos:
     name: Integration macOS (${{ matrix.flutter-channel }})
     runs-on: macos-15
@@ -78,14 +131,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: |
+          dart run animal_detection:download_models
+          test "$(ls assets/animal_detection/models/*.tflite | wc -l)" -eq 4
 
       # Due to a Flutter macOS test runner bug, tests must be run one file
       # at a time with a process kill between runs. Running them together
@@ -161,14 +217,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: |
+          dart run animal_detection:download_models
+          test "$(ls assets/animal_detection/models/*.tflite | wc -l)" -eq 4
 
       - name: Boot iOS simulator
         run: |
@@ -267,14 +326,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: |
+          dart run animal_detection:download_models
+          test "$(ls assets/animal_detection/models/*.tflite | wc -l)" -eq 4
 
       - name: Enable KVM
         run: |
@@ -388,14 +450,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: |
+          dart run animal_detection:download_models
+          test "$(ls assets/animal_detection/models/*.tflite | wc -l)" -eq 4
 
       # Linux has the same "Error waiting for a debug connection" bug as
       # macOS/Windows when running multiple test files together. Run sequentially.
@@ -480,14 +545,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: |
+          dart run animal_detection:download_models
+          test "$(ls assets/animal_detection/models/*.tflite | wc -l)" -eq 4
 
       # Windows has the same "Error waiting for a debug connection" bug as
       # macOS when running multiple test files together. Run sequentially.

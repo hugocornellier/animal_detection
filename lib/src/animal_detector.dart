@@ -6,8 +6,7 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import 'animal_detector_core.dart';
 import 'animal_model_files.dart';
-import 'model_loading/animal_detection_model_downloader.dart'
-    show AnimalModelDownloader, defaultModelDownloader, resolveModelBytesLoader;
+import 'model_loading/animal_detection_models.dart';
 import 'types.dart';
 import 'util/image_utils.dart';
 
@@ -69,13 +68,13 @@ class AnimalDetector {
 
   /// Creates and initializes an animal detector in one step.
   ///
-  /// [loadModelBytes] returns the bytes of a model file by name (for example
-  /// `superanimal_ssdlite_float16.tflite`). When null, the shared
-  /// [AnimalModelDownloader] downloads each file once from the package's
-  /// `models-v1` release and caches it. Pass `AnimalModelAssetLoader().call` to
-  /// read files bundled with `dart run animal_detection:download_models`, or
-  /// any function of your own. [modelFilesFor] lists the files a configuration
-  /// needs.
+  /// [models] says where the model files come from; the default,
+  /// [AnimalModels.bundled], reads the files the app bundled with
+  /// `dart run animal_detection:download_models`. Use
+  /// [AnimalModels.download] to download them at run time instead, or
+  /// [AnimalModels.bundledThenDownload] or [AnimalModels.custom]. Only the
+  /// files of this configuration ([modelFilesFor]) are loaded. A file that
+  /// cannot be loaded throws an [AnimalModelException].
   static Future<AnimalDetector> create({
     AnimalPoseModel poseModel = AnimalPoseModel.rtmpose,
     bool enablePose = true,
@@ -83,7 +82,7 @@ class AnimalDetector {
     double detThreshold = 0.5,
     PerformanceConfig performanceConfig = const PerformanceConfig(),
     PerformanceConfig? posePerformanceConfig,
-    Future<Uint8List> Function(String modelFileName)? loadModelBytes,
+    AnimalModels? models,
     bool useCompiledModel = false,
     Set<Accelerator> accelerators = const {Accelerator.gpu, Accelerator.cpu},
     Precision precision = Precision.fp32,
@@ -97,7 +96,7 @@ class AnimalDetector {
       posePerformanceConfig: posePerformanceConfig,
     );
     await detector.initialize(
-      loadModelBytes: loadModelBytes,
+      models: models,
       useCompiledModel: useCompiledModel,
       accelerators: accelerators,
       precision: precision,
@@ -134,29 +133,23 @@ class AnimalDetector {
   /// Model files a detector with these settings loads: the body detector, the
   /// species classifier and, when [enablePose] is true, the pose model of
   /// [poseModel]. Use it to choose what to bundle
-  /// (`dart run animal_detection:download_models --models ...`) or to prefetch.
+  /// (`dart run animal_detection:download_models --models ...`), or with
+  /// [AnimalModels.missing] and [AnimalModels.download] to download them
+  /// ahead of time with progress.
   static List<String> modelFilesFor({
     AnimalPoseModel poseModel = AnimalPoseModel.rtmpose,
     bool enablePose = true,
   }) => animalModelFilesFor(poseModel: poseModel, enablePose: enablePose);
 
-  /// Returns true if the HRNet model is in the default download cache.
-  @Deprecated(
-    "Use AnimalModelDownloader().isCached('superanimal_hrnet_w32_float16.tflite'). "
-    'Removed in a future major.',
-  )
-  static Future<bool> isHrnetCached() =>
-      defaultModelDownloader.isCached(animalHrnetModelFile);
-
   /// Loads the models and starts the background detection isolate.
   ///
-  /// [loadModelBytes] returns the bytes of a model file by name (for example
-  /// `superanimal_ssdlite_float16.tflite`). When null, the shared
-  /// [AnimalModelDownloader] downloads each file once from the package's
-  /// `models-v1` release and caches it. Pass `AnimalModelAssetLoader().call` to
-  /// read files bundled with `dart run animal_detection:download_models`, or
-  /// any function of your own. [modelFilesFor] lists the files a configuration
-  /// needs.
+  /// [models] says where the model files come from; the default,
+  /// [AnimalModels.bundled], reads the files the app bundled with
+  /// `dart run animal_detection:download_models`. Use
+  /// [AnimalModels.download] to download them at run time instead, or
+  /// [AnimalModels.bundledThenDownload] or [AnimalModels.custom]. Only the
+  /// files of this configuration ([modelFilesFor]) are loaded. A file that
+  /// cannot be loaded throws an [AnimalModelException].
   ///
   /// The bytes are resolved on the calling isolate and sent to the worker.
   ///
@@ -164,15 +157,15 @@ class AnimalDetector {
   /// off by default. [accelerators] and [precision] configure that backend;
   /// [performanceConfig] remains specific to the classic Interpreter backend.
   Future<void> initialize({
-    Future<Uint8List> Function(String modelFileName)? loadModelBytes,
+    AnimalModels? models,
     bool useCompiledModel = false,
     Set<Accelerator> accelerators = const {Accelerator.gpu, Accelerator.cpu},
     Precision precision = Precision.fp32,
   }) async {
-    final load = resolveModelBytesLoader(loadModelBytes);
+    final source = models ?? AnimalModels.bundled();
     final files = modelFilesFor(poseModel: poseModel, enablePose: enablePose);
     final results = await Future.wait<Object>([
-      for (final file in files) load(file),
+      for (final file in files) source.load(file),
       rootBundle.loadString(animalSpeciesMappingAsset),
     ]);
     final modelBytes = results.sublist(0, files.length).cast<Uint8List>();

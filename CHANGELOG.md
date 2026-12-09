@@ -1,59 +1,102 @@
 ## 5.0.0
 
-The package no longer ships its model files. Each app now chooses how the
-models get to the device: bundled at build time, downloaded at runtime, or a
-mix. See "Getting the models" in the README.
+The package no longer ships its model files (the pub archive drops 23 MB).
+By default an app bundles the models its code uses at build time with one
+command, and `initialize()` reads them with no network at runtime. Runtime
+downloads, mixes and custom sources are opt-in. See "Getting the models" in
+the README.
 
 ### Breaking
 
-* The `.tflite` files are no longer package assets (the pub archive drops
-  23 MB). With no `loadModelBytes`, `initialize()` and `create()` now download
-  the models they need from the
-  [`models-v1` release](https://github.com/hugocornellier/animal_detection/releases/tag/models-v1)
-  on first use, check their SHA-256 and cache them. Apps that must work offline
-  bundle them with `dart run animal_detection:download_models`.
+* The `.tflite` files are no longer package assets. Run
+  `dart run animal_detection:download_models` in your app: it finds the
+  models your code uses, downloads them into `assets/animal_detection/models/`
+  (SHA-256 checked) and adds that folder to your `pubspec.yaml`. Without it,
+  `initialize()` throws an `AnimalModelException` (`notBundled`) that gives
+  the exact command.
 * `AnimalDetector.initialize()`, `AnimalDetector.create()` and
-  `AnimalDetectorCore.initialize()` take
-  `loadModelBytes: Future<Uint8List> Function(String modelFileName)?` and no
-  longer take `onDownloadProgress`. For progress, pass
-  `loadModelBytes: AnimalModelDownloader(onProgress: ...).call`.
-* The HRNet pose model now comes from the `models-v1` release (it came from
-  `v0.0.1-models`) and is cached in the shared model cache. The old cache
-  folder is no longer read; it is left on disk.
-* `SpeciesModelDownloader` is removed. Use `AnimalModelDownloader`
-  (`call`, `prefetch`, `isCached`, `remove`, `clearCache`).
-* `ModelDownloader`, `AnimalDetector.isHrnetCached()` and
-  `AnimalDetectorCore.isHrnetCached()` still work but are deprecated: they now
-  delegate to `AnimalModelDownloader` and will be removed in a future major.
+  `AnimalDetectorCore.initialize()` take `AnimalModels? models` (default
+  `AnimalModels.bundled()`) and no longer take `onDownloadProgress`. For
+  progress, use `AnimalModels.download().download(files, onProgress: ...)`.
+* HRNet is no longer downloaded on demand by default: bundle it like the other
+  models, or opt in with `AnimalModels.download()` or
+  `AnimalModels.bundledThenDownload()`. It now comes from the `models-v1`
+  release (it came from `v0.0.1-models`); the old HRNet cache folder is no
+  longer read and is left on disk.
+* Removed: `ModelDownloader`, `SpeciesModelDownloader`,
+  `AnimalDetector.isHrnetCached()` and `AnimalDetectorCore.isHrnetCached()`.
+  Use `AnimalModels.download()` (`isAvailable`, `missing`, `download`,
+  `remove`, `clearCache`).
 * `AnimalBodyDetector`, `SpeciesClassifier` and `BodyPoseEstimator` (internal
   classes under `lib/src/`) lost their asset-path `initialize()`; use
   `initializeFromBuffer()`.
 
 ### Added
 
-* `AnimalModelDownloader`: downloads, verifies (SHA-256) and caches model
-  files, with `onProgress`, retries, `allowedModels`, `prefetch`, `isCached`,
-  `remove` and `clearCache`.
-* `AnimalModelAssetLoader`: reads model files bundled with the app, with an
-  optional `fallback` for files that are not bundled.
-* `AnimalModelDownloadException`: every model loading failure, with a message
-  that names the file and what to do.
-* `dart run animal_detection:download_models` (`--all`, `--models`, `--list`,
-  `--out`, `--force`, `--base-url`): downloads verified model files into
-  `assets/animal_detection/models/` and prints the `pubspec.yaml` lines.
+* `AnimalModels`, the one way the detector gets its model files:
+  * `AnimalModels.bundled({directory, bundle})` (default): app assets only,
+    never the network.
+  * `AnimalModels.download({hosts, allowedModels, cacheDirectory,
+    attemptsPerHost, timeout, httpClient})`: downloads, verifies and caches
+    files, trying each host in order with retries (1 s, 2 s, 4 s backoff).
+    Default hosts: the GitHub `models-v1` release, then a Hugging Face mirror
+    for the files it carries (on the web: `raw.githubusercontent.com`, then
+    Hugging Face, both with CORS).
+  * `AnimalModels.bundledThenDownload({...})`: bundled files first, then the
+    files in `allowedModels` downloaded; anything else fails with
+    `notAllowed`, without network.
+  * `AnimalModels.custom(load)`: bytes from your own source.
+  * Instance methods `load`, `missing`, `download(files, onProgress:)`
+    (overall progress, its last event always reaches a fraction of 1.0),
+    `isAvailable`, `remove`, `clearCache`; statics `AnimalModels.files` (name,
+    size, SHA-256, description) and `AnimalModels.defaultHosts`.
+* `AnimalModelException` with `reason` (`ModelErrorReason`: `notBundled`,
+  `notAllowed`, `offline`, `timeout`, `notFound`, `httpError`,
+  `checksumMismatch`, `cacheWriteFailed`), `file`, `attempts` and a message
+  whose first line sums up every attempt and then says what to fix.
+* `ModelDownloadProgress` (file, file index and count, file and total bytes,
+  `fraction`).
+* `dart run animal_detection:download_models`: with no flags it scans your
+  `lib/` for the animal_detection API you use and bundles only those models,
+  printing why (a non-constant choice bundles every model it could need).
+  Flags: `--models a,b`, `--all`, `--list`, `--out`, `--force`, `--host <url>`
+  (repeatable), `--no-pubspec`.
 * `AnimalDetector.modelFilesFor(poseModel:, enablePose:)`: the files a
   configuration loads.
+* Model loading works on the web too (the detector itself still needs FFI).
 
-### Migration
+### Licences
 
-* Download at runtime (nothing to change): keep calling `initialize()`; on
-  Android add the `INTERNET` permission to the main manifest, and on sandboxed
-  macOS the `com.apple.security.network.client` entitlement.
-* Bundle everything: run `dart run animal_detection:download_models --all`, add
-  `assets/animal_detection/models/` to your `pubspec.yaml` assets, and pass
-  `loadModelBytes: AnimalModelAssetLoader().call`.
-* Bundle some, download the rest: `--models a.tflite,b.tflite`, then
-  `loadModelBytes: AnimalModelAssetLoader(fallback: AnimalModelDownloader().call).call`.
+* NOTICE and README now state that `species_classifier_float16.tflite` is
+  BSD-3-Clause via torchvision (licence text in
+  `LICENSES/BSD-3-Clause-torchvision.txt`), and that torchvision notes that
+  pretrained weights may carry terms from their training data (ImageNet), so
+  check your use. They no longer call it free of restrictions.
+* The SuperAnimal weights (`superanimal_*.tflite`) stay academic,
+  non-commercial only; see NOTICE.
+
+### Migration from 4.x
+
+* Run `dart run animal_detection:download_models` once in your app (again
+  whenever you change which models your code uses), then keep calling
+  `initialize()` as before. That is all most apps need.
+* You used `onDownloadProgress` or `isHrnetCached()` to fetch HRNet at
+  runtime: bundle it instead (the command above does it when your code uses
+  `AnimalPoseModel.hrnet`), or keep it a runtime download:
+
+  ```dart
+  final models = AnimalModels.bundledThenDownload(
+    allowedModels: {'superanimal_hrnet_w32_float16.tflite'},
+  );
+  await models.download(
+    AnimalDetector.modelFilesFor(poseModel: AnimalPoseModel.hrnet),
+    onProgress: (p) => print(p.fraction),
+  );
+  await detector.initialize(models: models);
+  ```
+
+  Runtime downloads need the `INTERNET` permission in Android release builds
+  and the `com.apple.security.network.client` entitlement on sandboxed macOS.
 
 ## 4.2.0
 

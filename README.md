@@ -36,8 +36,8 @@ files are bundled with your app or downloaded once and cached; see
 import 'package:animal_detection/animal_detection.dart';
 
 final detector = AnimalDetector();
-// Downloads the models on first use and caches them. To bundle them instead,
-// see "Getting the models".
+// Reads the models your app bundled with
+// `dart run animal_detection:download_models`; see "Getting the models".
 await detector.initialize();
 
 // imageBytes is a Uint8List of encoded image data (PNG, JPG, BMP, WebP, etc.)
@@ -54,110 +54,130 @@ await detector.dispose();
 
 ## Getting the models
 
-Since 5.0.0 the package ships no model files (it used to carry 23 MB of them
-and download HRNet on demand). Each app decides how it gets the models,
-through the `loadModelBytes` parameter of `initialize()` and `create()`:
+The package ships no model files. By default your app bundles the models it
+uses at build time, and `initialize()` reads them from the app's assets with no
+network at runtime. Runtime downloads are opt-in.
 
 | File | Size | Needed for | Weights licence |
 |------|------|------------|-----------------|
-| `superanimal_ssdlite_float16.tflite` | 4.5 MB | body detector, every call | non-commercial (SuperAnimal) |
-| `species_classifier_float16.tflite` | 6.3 MB | species classifier, every call | BSD-3-Clause |
-| `superanimal_rtmpose_s_float16.tflite` | 12.2 MB | `AnimalPoseModel.rtmpose` (the default) | non-commercial (SuperAnimal) |
-| `superanimal_hrnet_w32_float16.tflite` | 57.3 MB | `AnimalPoseModel.hrnet` | non-commercial (SuperAnimal) |
+| `superanimal_ssdlite_float16.tflite` | 4.5 MB | body detector, every call | academic non-commercial (SuperAnimal) |
+| `species_classifier_float16.tflite` | 6.3 MB | species classifier, every call | BSD-3-Clause via torchvision (ImageNet caveat) |
+| `superanimal_rtmpose_s_float16.tflite` | 12.2 MB | `AnimalPoseModel.rtmpose` (the default) | academic non-commercial (SuperAnimal) |
+| `superanimal_hrnet_w32_float16.tflite` | 57.3 MB | `AnimalPoseModel.hrnet` | academic non-commercial (SuperAnimal) |
 
-Every call loads the body detector and the classifier, plus the pose model you
-pick when `enablePose` is true. `AnimalDetector.modelFilesFor(poseModel: ...,
-enablePose: ...)` returns that list, and
-`dart run animal_detection:download_models --list` prints the table with
-SHA-256 sums. The SuperAnimal weights are licensed for non-commercial use only;
-see [License](#license). The species mapping (`species_mapping.json`) is
-small data and stays inside the package.
+`initialize()` loads only what the detector's configuration needs: the body
+detector and the classifier, plus the pose model you pick when `enablePose` is
+true. `AnimalDetector.modelFilesFor(poseModel: ..., enablePose: ...)` returns
+that list, and `dart run animal_detection:download_models --list` prints the
+table with SHA-256 sums. See [License](#license) before shipping the
+SuperAnimal weights. The species mapping (`species_mapping.json`) is small data
+and stays inside the package.
 
-With nothing passed, the models are downloaded at runtime on first use and
-cached (mode C). To ship them inside the app instead, run the build-time
-command from your app's root folder: it downloads the files into
-`assets/animal_detection/models/`, checks their SHA-256 and prints the
-`pubspec.yaml` lines to add.
+The files come from the
+[`models-v1` release](https://github.com/hugocornellier/animal_detection/releases/tag/models-v1),
+with the classifier also on
+[Hugging Face](https://huggingface.co/hugocornellier/animal_detection-models)
+as a backup host. Every file is checked against its SHA-256, whichever host
+served it.
 
-**A. Everything bundled at build time**
+**A. Bundled, chosen for you (the default)**
+
+From your app's root folder:
 
 ```bash
-dart run animal_detection:download_models --all
+dart run animal_detection:download_models
 ```
 
-```yaml
-flutter:
-  assets:
-    - assets/animal_detection/models/
-```
+The command scans your `lib/` for the animal_detection API you use
+(`AnimalDetector`, `AnimalPoseModel.hrnet`, `enablePose: false`, ...), prints
+what it found and why, downloads only those files into
+`assets/animal_detection/models/` and adds that folder to your `pubspec.yaml`
+assets (`--no-pubspec` to skip). When a choice is not a constant (for example
+`poseModel: userChoice`), it bundles every model that choice could need. Then:
 
 ```dart
-await detector.initialize(loadModelBytes: AnimalModelAssetLoader().call);
+final detector = AnimalDetector();
+await detector.initialize(); // = models: AnimalModels.bundled()
 ```
 
-**B. Only the models you use, bundled (fully offline)**
+Run the command again whenever you change which models your code uses.
 
-For example an offline app that uses the fast RTMPose model and never HRNet:
+**B. Bundled, chosen by you**
 
 ```bash
 dart run animal_detection:download_models --models superanimal_ssdlite_float16.tflite,species_classifier_float16.tflite,superanimal_rtmpose_s_float16.tflite
+# or every file:
+dart run animal_detection:download_models --all
 ```
 
-```dart
-final detector = AnimalDetector(poseModel: AnimalPoseModel.rtmpose);
-await detector.initialize(loadModelBytes: AnimalModelAssetLoader().call);
-```
+The runtime code is the same as A. Asking for a model that was not bundled
+throws an `AnimalModelException` with reason `notBundled`, whose message gives
+the exact command and `pubspec.yaml` line that add it.
 
-The app is 57.3 MB lighter than with every model. Asking for a model that was
-not bundled throws an `AnimalModelDownloadException` that names the missing
-file and the command that adds it.
+**C. Downloaded at runtime**
 
-**C. Downloaded at runtime (the default)**
-
-Lazily at first use, or whenever the app decides (for example when the user
-turns on the more accurate pose model):
+No build step. The files are downloaded on first use (or when you call
+`download`), checked and cached in the app's support folder (browser storage
+on the web):
 
 ```dart
-final downloader = AnimalModelDownloader(
-  onProgress: (file, received, total) => print('$file $received/$total'),
-);
-await downloader.prefetch(
-  AnimalDetector.modelFilesFor(poseModel: AnimalPoseModel.hrnet),
-); // optional
+final models = AnimalModels.download();
+final files = AnimalDetector.modelFilesFor(poseModel: AnimalPoseModel.hrnet);
+if ((await models.missing(files)).isNotEmpty) {
+  await models.download(files, onProgress: (p) {
+    print('${p.file}: ${(p.fraction * 100).round()}%'); // reaches 1.0
+  });
+}
 final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
-await detector.initialize(loadModelBytes: downloader.call);
-// downloader.isCached(name), downloader.remove(name), downloader.clearCache()
+await detector.initialize(models: models);
+// models.isAvailable(file), models.remove(file), models.clearCache()
 ```
 
-Files come from the
-[`models-v1` release](https://github.com/hugocornellier/animal_detection/releases/tag/models-v1),
-are checked against their SHA-256 and cached in the app's support folder.
+Each host gets 3 attempts (backoff 1 s, 2 s, 4 s) for network errors,
+timeouts, HTTP 408, 429 and 5xx and wrong bytes; a 403 or 404 moves to the
+next host at once. `hosts:` replaces the default hosts; spread
+`AnimalModels.defaultHosts` to keep them as fallbacks:
+
+```dart
+AnimalModels.download(
+  hosts: ['https://models.example.com/animal', ...AnimalModels.defaultHosts],
+  attemptsPerHost: 3,
+  timeout: const Duration(seconds: 30),
+);
+```
+
+A host is a base URL; the file name is appended to it. Your own host can serve
+any subset of the files: the SHA-256 check makes every host safe.
 
 **D. Some bundled, some downloaded, the rest excluded**
 
-Bundle the detector, classifier and RTMPose (the `--models` line of mode B),
-download HRNet only if the user asks for it, and never fetch anything else:
+Bundle the detector, classifier and RTMPose (the `--models` line of B, or A
+with only RTMPose in your code), download HRNet only if the user asks for it,
+and never fetch anything else:
 
 ```dart
-final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
-await detector.initialize(
-  loadModelBytes: AnimalModelAssetLoader(
-    fallback: AnimalModelDownloader(
-      allowedModels: {'superanimal_hrnet_w32_float16.tflite'},
-    ).call,
-  ).call,
+final models = AnimalModels.bundledThenDownload(
+  allowedModels: {'superanimal_hrnet_w32_float16.tflite'},
 );
+final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
+await detector.initialize(models: models);
 ```
 
-A model outside `allowedModels` fails at once with an
-`AnimalModelDownloadException`, without touching the network.
+Bundled files are read from the assets; files in `allowedModels` are
+downloaded as in C. Anything else fails at once with reason `notAllowed`,
+without touching the network.
 
 **Your own source**
 
-`loadModelBytes` is any `Future<Uint8List> Function(String modelFileName)`:
-load the bytes from your own server, an expansion file or anywhere else.
+```dart
+final models = AnimalModels.custom((file) => myStorage.read(file));
+await detector.initialize(models: models);
+```
 
-### Network notes for runtime downloads
+The function gets a file name from the table above and returns its bytes
+(your own server with authentication, an expansion file, ...).
+
+### Network notes for runtime downloads (C and D)
 
 - **Android:** release builds need
   `<uses-permission android:name="android.permission.INTERNET"/>` in
@@ -166,11 +186,15 @@ load the bytes from your own server, an expansion file or anywhere else.
   `<key>com.apple.security.network.client</key><true/>` in both
   `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`.
 - **iOS, Linux, Windows:** nothing to add.
-- **Web:** this package does not run on the web (it uses OpenCV through FFI).
+- **Web:** hosts must send CORS headers. The web default hosts
+  (`raw.githubusercontent.com` and Hugging Face) do; GitHub release downloads
+  do not. (The detector itself uses OpenCV through FFI and does not run on the
+  web; the model loading API does.)
 
-Without network access the download fails with an
-`AnimalModelDownloadException` that says what to fix; bundle the models
-(mode A or B) for apps that must work offline.
+Without network access the download fails with an `AnimalModelException`
+whose first line sums up every attempt (for example `GitHub 3x offline;
+Hugging Face 3x offline`) and then says what to fix. Bundle the models (A or
+B) for apps that must work offline.
 
 ## Configuration Options
 
@@ -201,7 +225,7 @@ final detector = AnimalDetector(
 | **RTMPose-S** (default) | 11.6 MB | SimCC-based | Fast |
 | **HRNet-w32** | 54.6 MB | Heatmap-based | Most accurate |
 
-HRNet's weights are 57.3 MB. Bundle it (mode A) or download it when the user
+HRNet's weights are 57.3 MB. Bundle it (A or B) or download it when the user
 picks it (modes C and D in [Getting the models](#getting-the-models)).
 
 ## Detection Result
@@ -438,8 +462,8 @@ For lower-level integrations, use `prepareCameraFrame(...)` followed by
 
 `AnimalDetector` already runs inference in its own isolate. To build the
 pipeline yourself in a background isolate, load the bytes on the main isolate
-(for example with `AnimalModelDownloader().call` or
-`AnimalModelAssetLoader().call`) and use `initializeFromBuffers`:
+(for example with `AnimalModels.bundled().load(file)` or
+`AnimalModels.download().load(file)`) and use `initializeFromBuffers`:
 
 ```dart
 await detector.initializeFromBuffers(
@@ -452,14 +476,14 @@ await detector.initializeFromBuffers(
 
 ## Model Cache Management
 
-`AnimalModelDownloader` manages the download cache (bundled assets are not
-part of it):
+`AnimalModels.download()` and `AnimalModels.bundledThenDownload()` manage the
+download cache (bundled assets are not part of it):
 
 ```dart
-final downloader = AnimalModelDownloader();
-final cached = await downloader.isCached('superanimal_hrnet_w32_float16.tflite');
-await downloader.remove('superanimal_hrnet_w32_float16.tflite'); // one file
-await downloader.clearCache(); // every cached model of this package
+final models = AnimalModels.download();
+final ready = await models.isAvailable('superanimal_hrnet_w32_float16.tflite');
+await models.remove('superanimal_hrnet_w32_float16.tflite'); // one file
+await models.clearCache(); // every cached model of this package
 ```
 
 ## Error Handling
@@ -467,7 +491,7 @@ await downloader.clearCache(); // every cached model of this package
 | Exception | When |
 |-----------|------|
 | `StateError` | `detect()` or `detectFromMat()` called before `initialize()` |
-| `AnimalModelDownloadException` | A model file is not bundled, cannot be downloaded, or fails its SHA-256 check (the message names the file and what to do) |
+| `AnimalModelException` | A model file cannot be loaded. `reason` is a `ModelErrorReason` (`notBundled`, `notAllowed`, `offline`, `timeout`, `notFound`, `httpError`, `checksumMismatch`, `cacheWriteFailed`); `attempts` lists every host tried; `message` names the file and what to do |
 
 If image decoding fails or no animals are detected, `detect()` returns an empty list.
 
@@ -519,9 +543,11 @@ Commercial permission is not this package author's to give. The rights holders
 provide a route: Prof. Mackenzie W. Mathis (mackenzie@post.harvard.edu) and the
 EPFL Technology Transfer Office (tto@epfl.ch).
 
-Not affected: `species_classifier_float16.tflite` is BSD-3-Clause via
-torchvision, and `species_mapping.json` is this package's own work under
-Apache 2.0. Both are fine for commercial use.
+`species_classifier_float16.tflite` is BSD-3-Clause via torchvision (see
+[`LICENSES/BSD-3-Clause-torchvision.txt`](LICENSES/BSD-3-Clause-torchvision.txt)).
+torchvision notes that pretrained weights may carry terms from their training
+data (ImageNet); check your use. `species_mapping.json` is this package's own
+work under Apache 2.0.
 
 ## Example
 

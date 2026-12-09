@@ -81,14 +81,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: dart run animal_detection:download_models
 
       - name: Build APK (debug)
         run: |
@@ -134,14 +135,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: dart run animal_detection:download_models
 
       - name: Build iOS (no codesign)
         run: flutter build ios --debug --no-codesign
@@ -170,14 +172,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: dart run animal_detection:download_models
 
       - name: Build macOS
         run: flutter build macos --debug
@@ -231,14 +234,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: dart run animal_detection:download_models
 
       - name: Build Linux
         run: flutter build linux --debug
@@ -287,14 +291,15 @@ jobs:
         uses: actions/cache@v6
         with:
           path: example/assets/animal_detection/models
-          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_manifest.dart') }}
 
-      # The package ships no model files: bundle them all into the example
-      # (mode A). Files already present with the right SHA-256 are skipped.
+      # The package ships no model files. Mode A: with no flags the command
+      # scans example/lib for the API it uses and bundles those models (all
+      # four here). Files already present with the right SHA-256 are skipped.
       - name: Download models
         working-directory: example
         shell: bash
-        run: dart run animal_detection:download_models --all
+        run: dart run animal_detection:download_models
 
       - name: Build Windows
         run: flutter build windows --debug

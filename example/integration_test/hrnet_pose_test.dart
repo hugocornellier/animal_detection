@@ -23,11 +23,7 @@ const _image = 'integration_test/test_images/cat.jpg';
 
 Future<List<Animal>> _run(AnimalPoseModel poseModel) async {
   final detector = AnimalDetector(enablePose: true, poseModel: poseModel);
-  await detector.initialize(
-    loadModelBytes: AnimalModelAssetLoader(
-      fallback: AnimalModelDownloader().call,
-    ).call,
-  );
+  await detector.initialize(models: AnimalModels.bundledThenDownload());
   try {
     final data = await rootBundle.load(_image);
     final mat = cv.imdecode(data.buffer.asUint8List(), cv.IMREAD_COLOR);

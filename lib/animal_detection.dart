@@ -9,11 +9,10 @@
 /// ```dart
 /// import 'package:animal_detection/animal_detection.dart';
 ///
+/// // First, in the app folder: dart run animal_detection:download_models
+/// // (bundles the model files your code uses; see the README).
 /// final detector = AnimalDetector();
-/// // Models are downloaded once from the models-v1 release and cached. To
-/// // bundle them instead, run `dart run animal_detection:download_models --all`
-/// // and pass `loadModelBytes: AnimalModelAssetLoader().call`.
-/// await detector.initialize();
+/// await detector.initialize(); // = models: AnimalModels.bundled()
 ///
 /// final animals = await detector.detect(imageBytes);
 /// for (final animal in animals) {
@@ -33,8 +32,9 @@
 /// - [AnimalPose]: Body pose result with 24 SuperAnimal keypoints
 /// - [AnimalPoseLandmark]: Single body keypoint with 2D coordinates and confidence
 /// - [BoundingBox]: Axis-aligned rectangle in pixel coordinates
-/// - [AnimalModelDownloader]: downloads, verifies and caches the model files
-/// - [AnimalModelAssetLoader]: reads model files bundled with the app
+/// - [AnimalModels]: where the model files come from (bundled, downloaded at
+///   run time, both, or your own loader)
+/// - [AnimalModelException]: a model file could not be loaded, and why
 ///
 /// **Pose Model Variants:**
 /// - [AnimalPoseModel.rtmpose]: RTMPose-S (11.6MB). Fast SimCC-based decoder.
@@ -47,12 +47,7 @@ library;
 
 export 'src/types.dart';
 export 'src/animal_detector.dart' show AnimalDetector;
-export 'src/util/model_downloader.dart' show ModelDownloader;
-export 'src/model_loading/animal_detection_model_downloader.dart'
-    show
-        AnimalModelAssetLoader,
-        AnimalModelDownloadException,
-        AnimalModelDownloader;
+export 'src/model_loading/animal_detection_model_loading.dart';
 export 'src/dart_registration.dart';
 
 // Re-export cv.Mat for users who want to use detectFromMat directly

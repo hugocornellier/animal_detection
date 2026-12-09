@@ -5,14 +5,14 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:animal_detection/src/model_loading/model_cache_web.dart';
-import 'package:animal_detection/src/model_loading/model_downloader_core.dart';
-import 'package:animal_detection/src/model_loading/model_release.dart';
+import 'package:animal_detection/src/model_loading/core/model_cache_web.dart';
+import 'package:animal_detection/src/model_loading/core/model_loading_core.dart';
 import 'package:web/web.dart' as web;
+
+import 'test_manifest.dart';
 
 /// Browser specifics of the web model cache: Cache Storage and the in-memory
 /// fallback used where Cache Storage is unavailable.
@@ -106,52 +106,24 @@ void main() {
     expect(await inCacheStorage(), isFalse);
   });
 
-  test('the downloader works on the memory fallback', () async {
+  test('a download provider works on the memory fallback', () async {
     hideCacheStorage();
-    final release = ModelRelease(
-      packageName: packageName,
-      classPrefix: 'Test',
-      releaseTag: releaseTag,
-      releaseBaseUrl: 'https://example.com/release',
-      webBaseUrl: 'https://example.com/raw',
-      sha256Sums: {'a.tflite': sha256.convert(bytes).toString()},
-    );
+    ModelProvider.debugRetryDelay = const Duration(milliseconds: 1);
     var requests = 0;
-    final online = ModelDownloaderCore(
-      release,
-      exceptionFactory: _TestException.new,
+    final online = TestModels.download(
       httpClient: MockClient((r) async {
         requests++;
-        return http.Response.bytes(bytes, 200);
+        return http.Response.bytes(testFiles['a.tflite']!, 200);
       }),
     );
-    expect(await online.load('a.tflite'), bytes);
-    final offline = ModelDownloaderCore(
-      release,
-      exceptionFactory: _TestException.new,
+    expect(await online.load('a.tflite'), testFiles['a.tflite']);
+    final offline = TestModels.download(
       httpClient: MockClient((r) async => fail('Unexpected request')),
     );
-    expect(await offline.isCached('a.tflite'), isTrue);
-    expect(await offline.load('a.tflite'), bytes);
+    expect(await offline.isAvailable('a.tflite'), isTrue);
+    expect(await offline.load('a.tflite'), testFiles['a.tflite']);
     expect(requests, 1);
+    await offline.clearCache();
+    expect(await offline.isAvailable('a.tflite'), isFalse);
   });
-}
-
-class _TestException implements Exception {
-  _TestException({
-    required this.modelFileName,
-    required this.message,
-    this.uri,
-    this.statusCode,
-    this.isChecksumMismatch = false,
-  });
-
-  final String modelFileName;
-  final String message;
-  final Uri? uri;
-  final int? statusCode;
-  final bool isChecksumMismatch;
-
-  @override
-  String toString() => '_TestException($modelFileName): $message';
 }

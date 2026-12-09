@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:animal_detection/src/model_loading/model_cache_io.dart';
+import 'package:animal_detection/src/model_loading/core/model_cache_io.dart';
 
 /// File-system specifics of the native model cache.
 void main() {
