@@ -16,14 +16,17 @@
 
 On-device animal detection, species classification, and body pose estimation using TensorFlow Lite.
 Detects animals, classifies species/breed, and extracts 24 SuperAnimal body keypoints using a multi-stage pipeline (SSD detection, MobileNetV3 classification, RTMPose/HRNet pose estimation).
-Completely local: no remote API, just pure on-device, offline detection.
+Completely local: no remote API, just pure on-device detection. The model
+files are bundled with your app or downloaded once and cached; see
+[Getting the models](#getting-the-models).
 
 ## Features
 
 - Animal body detection with bounding box
 - Species and breed classification (dog, cat, fox, bear, etc.)
 - 24-point SuperAnimal body pose estimation (spine, neck, tail, limbs)
-- Two pose model variants: RTMPose-S (fast, bundled) and HRNet-w32 (accurate, downloaded on demand)
+- Two pose model variants: RTMPose-S (fast) and HRNet-w32 (accurate)
+- You choose how the models get to the device: bundled at build time, downloaded at runtime, or both (see [Getting the models](#getting-the-models))
 - Truly cross-platform: compatible with Android, iOS, macOS, Windows, and Linux
 - Configurable performance with XNNPACK, GPU, and CoreML acceleration
 
@@ -33,6 +36,8 @@ Completely local: no remote API, just pure on-device, offline detection.
 import 'package:animal_detection/animal_detection.dart';
 
 final detector = AnimalDetector();
+// Downloads the models on first use and caches them. To bundle them instead,
+// see "Getting the models".
 await detector.initialize();
 
 // imageBytes is a Uint8List of encoded image data (PNG, JPG, BMP, WebP, etc.)
@@ -46,6 +51,126 @@ for (final animal in animals) {
 
 await detector.dispose();
 ```
+
+## Getting the models
+
+Since 5.0.0 the package ships no model files (it used to carry 23 MB of them
+and download HRNet on demand). Each app decides how it gets the models,
+through the `loadModelBytes` parameter of `initialize()` and `create()`:
+
+| File | Size | Needed for | Weights licence |
+|------|------|------------|-----------------|
+| `superanimal_ssdlite_float16.tflite` | 4.5 MB | body detector, every call | non-commercial (SuperAnimal) |
+| `species_classifier_float16.tflite` | 6.3 MB | species classifier, every call | BSD-3-Clause |
+| `superanimal_rtmpose_s_float16.tflite` | 12.2 MB | `AnimalPoseModel.rtmpose` (the default) | non-commercial (SuperAnimal) |
+| `superanimal_hrnet_w32_float16.tflite` | 57.3 MB | `AnimalPoseModel.hrnet` | non-commercial (SuperAnimal) |
+
+Every call loads the body detector and the classifier, plus the pose model you
+pick when `enablePose` is true. `AnimalDetector.modelFilesFor(poseModel: ...,
+enablePose: ...)` returns that list, and
+`dart run animal_detection:download_models --list` prints the table with
+SHA-256 sums. The SuperAnimal weights are licensed for non-commercial use only;
+see [License](#license). The species mapping (`species_mapping.json`) is
+small data and stays inside the package.
+
+With nothing passed, the models are downloaded at runtime on first use and
+cached (mode C). To ship them inside the app instead, run the build-time
+command from your app's root folder: it downloads the files into
+`assets/animal_detection/models/`, checks their SHA-256 and prints the
+`pubspec.yaml` lines to add.
+
+**A. Everything bundled at build time**
+
+```bash
+dart run animal_detection:download_models --all
+```
+
+```yaml
+flutter:
+  assets:
+    - assets/animal_detection/models/
+```
+
+```dart
+await detector.initialize(loadModelBytes: AnimalModelAssetLoader().call);
+```
+
+**B. Only the models you use, bundled (fully offline)**
+
+For example an offline app that uses the fast RTMPose model and never HRNet:
+
+```bash
+dart run animal_detection:download_models --models superanimal_ssdlite_float16.tflite,species_classifier_float16.tflite,superanimal_rtmpose_s_float16.tflite
+```
+
+```dart
+final detector = AnimalDetector(poseModel: AnimalPoseModel.rtmpose);
+await detector.initialize(loadModelBytes: AnimalModelAssetLoader().call);
+```
+
+The app is 57.3 MB lighter than with every model. Asking for a model that was
+not bundled throws an `AnimalModelDownloadException` that names the missing
+file and the command that adds it.
+
+**C. Downloaded at runtime (the default)**
+
+Lazily at first use, or whenever the app decides (for example when the user
+turns on the more accurate pose model):
+
+```dart
+final downloader = AnimalModelDownloader(
+  onProgress: (file, received, total) => print('$file $received/$total'),
+);
+await downloader.prefetch(
+  AnimalDetector.modelFilesFor(poseModel: AnimalPoseModel.hrnet),
+); // optional
+final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
+await detector.initialize(loadModelBytes: downloader.call);
+// downloader.isCached(name), downloader.remove(name), downloader.clearCache()
+```
+
+Files come from the
+[`models-v1` release](https://github.com/hugocornellier/animal_detection/releases/tag/models-v1),
+are checked against their SHA-256 and cached in the app's support folder.
+
+**D. Some bundled, some downloaded, the rest excluded**
+
+Bundle the detector, classifier and RTMPose (the `--models` line of mode B),
+download HRNet only if the user asks for it, and never fetch anything else:
+
+```dart
+final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
+await detector.initialize(
+  loadModelBytes: AnimalModelAssetLoader(
+    fallback: AnimalModelDownloader(
+      allowedModels: {'superanimal_hrnet_w32_float16.tflite'},
+    ).call,
+  ).call,
+);
+```
+
+A model outside `allowedModels` fails at once with an
+`AnimalModelDownloadException`, without touching the network.
+
+**Your own source**
+
+`loadModelBytes` is any `Future<Uint8List> Function(String modelFileName)`:
+load the bytes from your own server, an expansion file or anywhere else.
+
+### Network notes for runtime downloads
+
+- **Android:** release builds need
+  `<uses-permission android:name="android.permission.INTERNET"/>` in
+  `android/app/src/main/AndroidManifest.xml` (debug builds have it already).
+- **macOS:** a sandboxed app needs
+  `<key>com.apple.security.network.client</key><true/>` in both
+  `macos/Runner/DebugProfile.entitlements` and `Release.entitlements`.
+- **iOS, Linux, Windows:** nothing to add.
+- **Web:** this package does not run on the web (it uses OpenCV through FFI).
+
+Without network access the download fails with an
+`AnimalModelDownloadException` that says what to fix; bundle the models
+(mode A or B) for apps that must work offline.
 
 ## Configuration Options
 
@@ -76,16 +201,8 @@ final detector = AnimalDetector(
 | **RTMPose-S** (default) | 11.6 MB | SimCC-based | Fast |
 | **HRNet-w32** | 54.6 MB | Heatmap-based | Most accurate |
 
-HRNet is downloaded on first use and cached locally. You can track download progress:
-
-```dart
-final detector = AnimalDetector(poseModel: AnimalPoseModel.hrnet);
-await detector.initialize(
-  onDownloadProgress: (model, received, total) {
-    print('$model: ${(received / total * 100).toStringAsFixed(1)}%');
-  },
-);
-```
+HRNet's weights are 57.3 MB. Bundle it (mode A) or download it when the user
+picks it (modes C and D in [Getting the models](#getting-the-models)).
 
 ## Detection Result
 
@@ -319,7 +436,10 @@ For lower-level integrations, use `prepareCameraFrame(...)` followed by
 
 ## Background Isolates
 
-To run detection in a background isolate, use `initializeFromBuffers` to avoid asset loading issues:
+`AnimalDetector` already runs inference in its own isolate. To build the
+pipeline yourself in a background isolate, load the bytes on the main isolate
+(for example with `AnimalModelDownloader().call` or
+`AnimalModelAssetLoader().call`) and use `initializeFromBuffers`:
 
 ```dart
 await detector.initializeFromBuffers(
@@ -330,13 +450,16 @@ await detector.initializeFromBuffers(
 );
 ```
 
-## HRNet Cache Management
+## Model Cache Management
 
-Check if the HRNet model is already cached or clear the model cache:
+`AnimalModelDownloader` manages the download cache (bundled assets are not
+part of it):
 
 ```dart
-final cached = await AnimalDetector.isHrnetCached();
-await ModelDownloader.clearCache();  // Deletes all cached models
+final downloader = AnimalModelDownloader();
+final cached = await downloader.isCached('superanimal_hrnet_w32_float16.tflite');
+await downloader.remove('superanimal_hrnet_w32_float16.tflite'); // one file
+await downloader.clearCache(); // every cached model of this package
 ```
 
 ## Error Handling
@@ -344,7 +467,7 @@ await ModelDownloader.clearCache();  // Deletes all cached models
 | Exception | When |
 |-----------|------|
 | `StateError` | `detect()` or `detectFromMat()` called before `initialize()` |
-| `HttpException` | HRNet model download fails (non-200 status) |
+| `AnimalModelDownloadException` | A model file is not bundled, cannot be downloaded, or fails its SHA-256 check (the message names the file and what to do) |
 
 If image decoding fails or no animals are detected, `detect()` returns an empty list.
 
@@ -378,10 +501,10 @@ The species classifier is converted from torchvision's
 
 The Dart source code is **Apache 2.0**; see [`LICENSE`](LICENSE).
 
-**The bundled SuperAnimal models are an exception.**
-`assets/models/superanimal_ssdlite_float16.tflite`,
-`assets/models/superanimal_rtmpose_s_float16.tflite`, and the HRNet pose model
-downloaded on demand are format conversions of the Mathis Laboratory's
+**The SuperAnimal models are an exception.**
+`superanimal_ssdlite_float16.tflite`, `superanimal_rtmpose_s_float16.tflite`
+and `superanimal_hrnet_w32_float16.tflite` (published in the `models-v1`
+release) are format conversions of the Mathis Laboratory's
 SuperAnimal checkpoints. Those weights are licensed for **academic,
 non-commercial purposes only**, and the licence is explicitly
 **non-transferable**. It also forbids using the models to deliberately harm an

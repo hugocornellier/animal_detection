@@ -1,7 +1,9 @@
 // Exercises the HRNet pose path, which no other suite covers.
 //
-// AnimalPoseModel.hrnet downloads a ~57 MB model on demand, so this is kept in
-// its own file rather than slowing the default suite. It exists because the
+// The HRNet model is ~57 MB. It is read from the example's bundled models
+// (`dart run animal_detection:download_models --all`) and downloaded from the
+// models-v1 release when it is not bundled, so this is kept in its own file
+// rather than slowing the default suite. It exists because the
 // HRNet branch reads its heatmap with flat NHWC index arithmetic
 // ((row * size + col) * keypoints + kp) after the move off nested output
 // lists, and a wrong index there shifts keypoints silently rather than
@@ -21,7 +23,11 @@ const _image = 'integration_test/test_images/cat.jpg';
 
 Future<List<Animal>> _run(AnimalPoseModel poseModel) async {
   final detector = AnimalDetector(enablePose: true, poseModel: poseModel);
-  await detector.initialize();
+  await detector.initialize(
+    loadModelBytes: AnimalModelAssetLoader(
+      fallback: AnimalModelDownloader().call,
+    ).call,
+  );
   try {
     final data = await rootBundle.load(_image);
     final mat = cv.imdecode(data.buffer.asUint8List(), cv.IMREAD_COLOR);

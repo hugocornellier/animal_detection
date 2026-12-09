@@ -19,9 +19,6 @@ class AnimalBodyDetector extends SingleInterpreterModel {
   /// Input spatial dimension for the detector model (320x320).
   static const int inputSize = 320;
 
-  static const String _modelPath =
-      'packages/animal_detection/assets/models/superanimal_ssdlite_float16.tflite';
-
   // BoxCoder weights: (wx, wy, ww, wh)
   static const double _wx = 10.0;
   static const double _wy = 10.0;
@@ -56,28 +53,6 @@ class AnimalBodyDetector extends SingleInterpreterModel {
   /// ByteBuffers. The SSD decode indexes them as `(row * w + col) * c + ch`.
   late List<Float32List> _outputBuffers;
   late List<List<int>> _outputTensorShapes;
-
-  /// Initializes the detector by loading the TFLite model from Flutter assets.
-  Future<void> initialize(
-    PerformanceConfig performanceConfig, {
-    bool useIsolateInterpreter = true,
-  }) async {
-    await initInterpreterFromAsset(
-      _modelPath,
-      performanceConfig,
-      useIsolateInterpreter: useIsolateInterpreter,
-    );
-    assertSquareInputSize(interpreter!, inputSize, 'AnimalBodyDetector');
-    _flatInput = Float32List(inputSize * inputSize * 3);
-    _outputTensorShapes = interpreter!
-        .getOutputTensors()
-        .map((t) => t.shape)
-        .toList();
-    _outputBuffers = [
-      for (final shape in _outputTensorShapes)
-        Float32List(shape.reduce((a, b) => a * b)),
-    ];
-  }
 
   /// Derives `[1, H, W, C]` for an output tensor of [floats] elements.
   ///

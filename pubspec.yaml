@@ -1,6 +1,6 @@
 name: animal_detection
 description: "On-device animal detection, species classification, and body pose estimation using LiteRT (formerly TensorFlow Lite)."
-version: 4.2.0
+version: 5.0.0
 repository: https://github.com/hugocornellier/animal_detection
 
 topics:
@@ -25,8 +25,10 @@ dependencies:
   # No Dart source imports it; it is a compatibility floor only.
   dartcv4: ^2.3.1
   flutter_litert: ^4.1.1
+  crypto: ^3.0.6
   http: ^1.3.0
   path_provider: ^2.1.5
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -37,9 +39,9 @@ dev_dependencies:
 
 flutter:
   assets:
-    - assets/models/superanimal_ssdlite_float16.tflite
-    - assets/models/superanimal_rtmpose_s_float16.tflite
-    - assets/models/species_classifier_float16.tflite
+    # Model files (.tflite) are no longer bundled: the app gets them at build
+    # time (dart run animal_detection:download_models) or at runtime
+    # (AnimalModelDownloader). Only small data files stay package assets.
     - assets/models/species_mapping.json
 
   plugin:

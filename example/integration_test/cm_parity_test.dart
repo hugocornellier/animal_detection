@@ -13,13 +13,14 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:animal_detection/animal_detection.dart';
 
 const _image = 'integration_test/test_images/cat.jpg';
-const _ssd =
-    'packages/animal_detection/assets/models/superanimal_ssdlite_float16.tflite';
-const _cls =
-    'packages/animal_detection/assets/models/species_classifier_float16.tflite';
+// Model files bundled into the example by
+// `dart run animal_detection:download_models`; the species mapping is still a
+// package asset.
+const _ssd = 'superanimal_ssdlite_float16.tflite';
+const _cls = 'species_classifier_float16.tflite';
 const _map = 'packages/animal_detection/assets/models/species_mapping.json';
-const _pose =
-    'packages/animal_detection/assets/models/superanimal_rtmpose_s_float16.tflite';
+const _pose = 'superanimal_rtmpose_s_float16.tflite';
+final _models = AnimalModelAssetLoader();
 
 Future<List<Animal>> _run({
   required bool useCompiledModel,
@@ -27,10 +28,10 @@ Future<List<Animal>> _run({
 }) async {
   final detector = AnimalDetector(enablePose: true);
   await detector.initializeFromBuffers(
-    bodyDetectorBytes: (await rootBundle.load(_ssd)).buffer.asUint8List(),
-    classifierBytes: (await rootBundle.load(_cls)).buffer.asUint8List(),
+    bodyDetectorBytes: await _models(_ssd),
+    classifierBytes: await _models(_cls),
     speciesMappingJson: await rootBundle.loadString(_map),
-    poseModelBytes: (await rootBundle.load(_pose)).buffer.asUint8List(),
+    poseModelBytes: await _models(_pose),
     useIsolateInterpreter: false,
     useCompiledModel: useCompiledModel,
     compiledForceCpu: forceCpu,

@@ -1,3 +1,60 @@
+## 5.0.0
+
+The package no longer ships its model files. Each app now chooses how the
+models get to the device: bundled at build time, downloaded at runtime, or a
+mix. See "Getting the models" in the README.
+
+### Breaking
+
+* The `.tflite` files are no longer package assets (the pub archive drops
+  23 MB). With no `loadModelBytes`, `initialize()` and `create()` now download
+  the models they need from the
+  [`models-v1` release](https://github.com/hugocornellier/animal_detection/releases/tag/models-v1)
+  on first use, check their SHA-256 and cache them. Apps that must work offline
+  bundle them with `dart run animal_detection:download_models`.
+* `AnimalDetector.initialize()`, `AnimalDetector.create()` and
+  `AnimalDetectorCore.initialize()` take
+  `loadModelBytes: Future<Uint8List> Function(String modelFileName)?` and no
+  longer take `onDownloadProgress`. For progress, pass
+  `loadModelBytes: AnimalModelDownloader(onProgress: ...).call`.
+* The HRNet pose model now comes from the `models-v1` release (it came from
+  `v0.0.1-models`) and is cached in the shared model cache. The old cache
+  folder is no longer read; it is left on disk.
+* `SpeciesModelDownloader` is removed. Use `AnimalModelDownloader`
+  (`call`, `prefetch`, `isCached`, `remove`, `clearCache`).
+* `ModelDownloader`, `AnimalDetector.isHrnetCached()` and
+  `AnimalDetectorCore.isHrnetCached()` still work but are deprecated: they now
+  delegate to `AnimalModelDownloader` and will be removed in a future major.
+* `AnimalBodyDetector`, `SpeciesClassifier` and `BodyPoseEstimator` (internal
+  classes under `lib/src/`) lost their asset-path `initialize()`; use
+  `initializeFromBuffer()`.
+
+### Added
+
+* `AnimalModelDownloader`: downloads, verifies (SHA-256) and caches model
+  files, with `onProgress`, retries, `allowedModels`, `prefetch`, `isCached`,
+  `remove` and `clearCache`.
+* `AnimalModelAssetLoader`: reads model files bundled with the app, with an
+  optional `fallback` for files that are not bundled.
+* `AnimalModelDownloadException`: every model loading failure, with a message
+  that names the file and what to do.
+* `dart run animal_detection:download_models` (`--all`, `--models`, `--list`,
+  `--out`, `--force`, `--base-url`): downloads verified model files into
+  `assets/animal_detection/models/` and prints the `pubspec.yaml` lines.
+* `AnimalDetector.modelFilesFor(poseModel:, enablePose:)`: the files a
+  configuration loads.
+
+### Migration
+
+* Download at runtime (nothing to change): keep calling `initialize()`; on
+  Android add the `INTERNET` permission to the main manifest, and on sandboxed
+  macOS the `com.apple.security.network.client` entitlement.
+* Bundle everything: run `dart run animal_detection:download_models --all`, add
+  `assets/animal_detection/models/` to your `pubspec.yaml` assets, and pass
+  `loadModelBytes: AnimalModelAssetLoader().call`.
+* Bundle some, download the rest: `--models a.tflite,b.tflite`, then
+  `loadModelBytes: AnimalModelAssetLoader(fallback: AnimalModelDownloader().call).call`.
+
 ## 4.2.0
 
 * Depend on `flutter_litert ^4.1.1` (was `^3.9.2`). This package's API is

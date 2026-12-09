@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- AnimalModelDownloader fetches model files at runtime. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="animal_detection_example"
         android:name="${applicationName}"

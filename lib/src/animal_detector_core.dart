@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_litert/native.dart' show Accelerator, Precision;
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'types.dart';
 import 'util/image_utils.dart';
-import 'util/model_downloader.dart';
+import 'animal_model_files.dart';
+import 'model_loading/animal_detection_model_downloader.dart'
+    show AnimalModelDownloader, defaultModelDownloader, resolveModelBytesLoader;
 import 'models/animal_body_detector.dart';
 import 'models/species_classifier.dart';
 import 'models/body_pose_estimator.dart';
@@ -94,57 +97,38 @@ class AnimalDetectorCore {
     this.posePerformanceConfig,
   });
 
-  /// Initializes the detector by loading TensorFlow Lite models.
+  /// Initializes the detector by loading its TensorFlow Lite models.
   ///
-  /// Must be called before [detect] or [detectFromMat].
+  /// Must be called before [detect] or [detectFromMat]. Call it on an isolate
+  /// that can use Flutter services (the species mapping is a bundled asset);
+  /// inside a spawned isolate use [initializeFromBuffers] instead.
   ///
-  /// When [poseModel] is [AnimalPoseModel.hrnet], the HRNet model (~54.6 MB) is
-  /// downloaded from GitHub Releases on first use and cached locally.
-  ///
-  /// [onDownloadProgress] is called during any model download with
-  /// (modelName, bytesReceived, totalBytes).
+  /// [loadModelBytes] returns the bytes of a model file by name (see
+  /// `AnimalDetector.modelFilesFor`). When null, the shared
+  /// [AnimalModelDownloader] downloads each file once from the package's
+  /// `models-v1` release and caches it. Pass `AnimalModelAssetLoader().call` to
+  /// read files bundled with `dart run animal_detection:download_models`.
   Future<void> initialize({
-    void Function(String model, int received, int total)? onDownloadProgress,
+    Future<Uint8List> Function(String modelFileName)? loadModelBytes,
     bool useIsolateInterpreter = true,
   }) async {
-    if (_isInitialized) {
-      await dispose();
-    }
-
-    _bodyDetector = AnimalBodyDetector();
-    await _bodyDetector!.initialize(
-      performanceConfig,
+    final load = resolveModelBytesLoader(loadModelBytes);
+    final files = animalModelFilesFor(
+      poseModel: poseModel,
+      enablePose: enablePose,
+    );
+    final results = await Future.wait<Object>([
+      for (final file in files) load(file),
+      rootBundle.loadString(animalSpeciesMappingAsset),
+    ]);
+    final modelBytes = results.sublist(0, files.length).cast<Uint8List>();
+    await initializeFromBuffers(
+      bodyDetectorBytes: modelBytes[0],
+      classifierBytes: modelBytes[1],
+      speciesMappingJson: results.last as String,
+      poseModelBytes: enablePose ? modelBytes[2] : null,
       useIsolateInterpreter: useIsolateInterpreter,
     );
-
-    _classifier = SpeciesClassifier();
-    await _classifier!.initialize(
-      performanceConfig,
-      useIsolateInterpreter: useIsolateInterpreter,
-    );
-
-    if (enablePose) {
-      _poseEstimator = BodyPoseEstimator(model: poseModel);
-      if (poseModel == AnimalPoseModel.hrnet) {
-        final hrnetBytes = await ModelDownloader.getHrnetModel(
-          onProgress: onDownloadProgress != null
-              ? (r, t) => onDownloadProgress(ModelDownloader.modelHrnet, r, t)
-              : null,
-        );
-        await _poseEstimator!.initializeFromBuffer(
-          hrnetBytes,
-          effectivePoseConfig,
-          useIsolateInterpreter: useIsolateInterpreter,
-        );
-      } else {
-        await _poseEstimator!.initialize(
-          effectivePoseConfig,
-          useIsolateInterpreter: useIsolateInterpreter,
-        );
-      }
-    }
-
-    _isInitialized = true;
   }
 
   /// Initializes the detector from pre-loaded model bytes.
@@ -283,8 +267,13 @@ class AnimalDetectorCore {
   /// Returns true if the detector has been initialized and is ready to use.
   bool get isInitialized => _isInitialized;
 
-  /// Returns true if the HRNet model is already cached locally.
-  static Future<bool> isHrnetCached() => ModelDownloader.isHrnetCached();
+  /// Returns true if the HRNet model is in the default download cache.
+  @Deprecated(
+    "Use AnimalModelDownloader().isCached('superanimal_hrnet_w32_float16.tflite'). "
+    'Removed in a future major.',
+  )
+  static Future<bool> isHrnetCached() =>
+      defaultModelDownloader.isCached(animalHrnetModelFile);
 
   /// Releases all resources used by the detector.
   Future<void> dispose() async {

@@ -74,6 +74,19 @@ jobs:
         run: flutter pub get
         working-directory: example
 
+      - name: Cache model files
+        uses: actions/cache@v6
+        with:
+          path: example/assets/animal_detection/models
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+
+      # The package ships no model files: bundle them all into the example
+      # (mode A). Files already present with the right SHA-256 are skipped.
+      - name: Download models
+        working-directory: example
+        shell: bash
+        run: dart run animal_detection:download_models --all
+
       # Due to a Flutter macOS test runner bug, tests must be run one file
       # at a time with a process kill between runs. Running them together
       # causes "Failed to foreground app" / "Error waiting for a debug
@@ -84,6 +97,7 @@ jobs:
           set -e
           TEST_FILES=(
             species_test.dart
+            model_loading_integration_test.dart
           )
           FAILED=()
           for f in "${TEST_FILES[@]}"; do
@@ -143,6 +157,19 @@ jobs:
         run: flutter pub get
         working-directory: example
 
+      - name: Cache model files
+        uses: actions/cache@v6
+        with:
+          path: example/assets/animal_detection/models
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+
+      # The package ships no model files: bundle them all into the example
+      # (mode A). Files already present with the right SHA-256 are skipped.
+      - name: Download models
+        working-directory: example
+        shell: bash
+        run: dart run animal_detection:download_models --all
+
       - name: Boot iOS simulator
         run: |
           UDID=$(xcrun simctl list devices available --json | python3 -c "
@@ -164,12 +191,13 @@ jobs:
           attempt_timeout=2400
           max=5
           poll=5
+          for test_file in species_test.dart model_loading_integration_test.dart; do
           ok=0
           for attempt in $(seq 1 "$max"); do
-            log="$RUNNER_TEMP/ios-attempt-$attempt.log"
+            log="$RUNNER_TEMP/ios-${test_file%.dart}-attempt-$attempt.log"
             rm -f "$log"
-            echo "::group::iOS integration tests (attempt $attempt/$max)"
-            flutter test integration_test/species_test.dart \
+            echo "::group::iOS $test_file (attempt $attempt/$max)"
+            flutter test "integration_test/$test_file" \
               -d "$SIMULATOR_UDID" --timeout 600s > "$log" 2>&1 &
             pid=$!
             verdict=""
@@ -197,7 +225,8 @@ jobs:
               xcrun simctl bootstatus "$SIMULATOR_UDID" -b
             fi
           done
-          if [ "$ok" -ne 1 ]; then echo "::error::iOS integration tests failed after $max attempts"; exit 1; fi
+          if [ "$ok" -ne 1 ]; then echo "::error::iOS $test_file failed after $max attempts"; exit 1; fi
+          done
 
   integration-android:
     name: Integration Android (${{ matrix.flutter-channel }})
@@ -233,6 +262,19 @@ jobs:
       - name: Install example dependencies
         run: flutter pub get
         working-directory: example
+
+      - name: Cache model files
+        uses: actions/cache@v6
+        with:
+          path: example/assets/animal_detection/models
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+
+      # The package ships no model files: bundle them all into the example
+      # (mode A). Files already present with the right SHA-256 are skipped.
+      - name: Download models
+        working-directory: example
+        shell: bash
+        run: dart run animal_detection:download_models --all
 
       - name: Enable KVM
         run: |
@@ -342,6 +384,19 @@ jobs:
           key: opencv-native-linux-dartcv4-${{ steps.dartcv4.outputs.version }}-${{ hashFiles('example/pubspec.yaml') }}
           restore-keys: opencv-native-linux-dartcv4-${{ steps.dartcv4.outputs.version }}-
 
+      - name: Cache model files
+        uses: actions/cache@v6
+        with:
+          path: example/assets/animal_detection/models
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+
+      # The package ships no model files: bundle them all into the example
+      # (mode A). Files already present with the right SHA-256 are skipped.
+      - name: Download models
+        working-directory: example
+        shell: bash
+        run: dart run animal_detection:download_models --all
+
       # Linux has the same "Error waiting for a debug connection" bug as
       # macOS/Windows when running multiple test files together. Run sequentially.
       - name: Run integration tests (sequential, one file at a time)
@@ -350,6 +405,7 @@ jobs:
           set -e
           TEST_FILES=(
             species_test.dart
+            model_loading_integration_test.dart
           )
           FAILED=()
           for f in "${TEST_FILES[@]}"; do
@@ -420,6 +476,19 @@ jobs:
           key: opencv-native-windows-dartcv4-${{ steps.dartcv4.outputs.version }}-${{ hashFiles('example/pubspec.yaml') }}
           restore-keys: opencv-native-windows-dartcv4-${{ steps.dartcv4.outputs.version }}-
 
+      - name: Cache model files
+        uses: actions/cache@v6
+        with:
+          path: example/assets/animal_detection/models
+          key: animal_detection-models-${{ hashFiles('lib/src/model_loading/animal_detection_model_release.dart') }}
+
+      # The package ships no model files: bundle them all into the example
+      # (mode A). Files already present with the right SHA-256 are skipped.
+      - name: Download models
+        working-directory: example
+        shell: bash
+        run: dart run animal_detection:download_models --all
+
       # Windows has the same "Error waiting for a debug connection" bug as
       # macOS when running multiple test files together. Run sequentially.
       - name: Run integration tests (sequential, one file at a time)
@@ -429,6 +498,7 @@ jobs:
           set -e
           TEST_FILES=(
             species_test.dart
+            model_loading_integration_test.dart
           )
           FAILED=()
           for f in "${TEST_FILES[@]}"; do

@@ -264,6 +264,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen> {
       enablePose: _enablePose,
       performanceConfig: const PerformanceConfig.xnnpack(),
       useCompiledModel: useCompiledModel,
+      // Bundled models first, then a verified, cached download.
+      loadModelBytes: AnimalModelAssetLoader(
+        fallback: AnimalModelDownloader().call,
+      ).call,
     );
   }
 
@@ -822,6 +826,10 @@ class _VideoFileScreenState extends State<VideoFileScreen> {
       enablePose: _enablePose,
       performanceConfig: const PerformanceConfig.xnnpack(),
       useCompiledModel: useCompiledModel,
+      // Bundled models first, then a verified, cached download.
+      loadModelBytes: AnimalModelAssetLoader(
+        fallback: AnimalModelDownloader().call,
+      ).call,
     );
   }
 
