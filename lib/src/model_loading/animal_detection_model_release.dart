@@ -52,7 +52,7 @@ const ModelRelease modelRelease = ModelRelease(
     'species_classifier_float16.tflite':
         'Species classifier: names the animal in each detected box.',
     'superanimal_hrnet_w32_float16.tflite':
-        'SuperAnimal HRNet-W32 pose model: most accurate body keypoints (release asset only, not on the web default URL).',
+        'SuperAnimal HRNet-W32 pose model: most accurate body keypoints.',
     'superanimal_rtmpose_s_float16.tflite':
         'SuperAnimal RTMPose-S pose model: fast body keypoints.',
     'superanimal_ssdlite_float16.tflite':
