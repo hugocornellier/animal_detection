@@ -18,13 +18,13 @@ const _ssd = 'superanimal_ssdlite_float16.tflite';
 const _cls = 'species_classifier_float16.tflite';
 const _map = 'packages/animal_detection/assets/models/species_mapping.json';
 const _pose = 'superanimal_rtmpose_s_float16.tflite';
-final _models = AnimalModelAssetLoader();
+final _models = AnimalModels.bundled();
 
 Future<List<Animal>> _run({required bool useCompiledModel}) async {
-  final ssd = await _models(_ssd);
-  final cls = await _models(_cls);
+  final ssd = await _models.load(_ssd);
+  final cls = await _models.load(_cls);
   final map = await rootBundle.loadString(_map);
-  final pose = await _models(_pose);
+  final pose = await _models.load(_pose);
 
   final detector = AnimalDetector(enablePose: true);
   await detector.initializeFromBuffers(

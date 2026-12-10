@@ -12,7 +12,7 @@ void main() {
   ) async {
     final detector = await AnimalDetector.create(
       performanceConfig: const PerformanceConfig.xnnpack(),
-      loadModelBytes: AnimalModelAssetLoader().call,
+      models: AnimalModels.bundled(),
     );
     final data = await rootBundle.load('integration_test/test_images/cat.jpg');
     final mat = cv.imdecode(data.buffer.asUint8List(), cv.IMREAD_COLOR);

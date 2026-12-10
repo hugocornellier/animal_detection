@@ -3,15 +3,14 @@ Copyright 2026 Hugo Cornellier
 
 This package is licensed under the Apache License 2.0. See LICENSE.
 
-THE BUNDLED SuperAnimal MODEL FILES ARE AN EXCEPTION TO THAT LICENSE.
+THE SuperAnimal MODEL FILES ARE AN EXCEPTION TO THAT LICENSE.
 
-These files are not covered by the Apache 2.0 license:
+These model files, published in this repository's models-v1 release (and the
+first two also in assets/models/ of this repository), are not covered by the
+Apache 2.0 license:
 
-    assets/models/superanimal_ssdlite_float16.tflite
-    assets/models/superanimal_rtmpose_s_float16.tflite
-
-So is the HRNet pose model this package downloads on demand:
-
+    superanimal_ssdlite_float16.tflite
+    superanimal_rtmpose_s_float16.tflite
     superanimal_hrnet_w32_float16.tflite
 
 They are format conversions of the SuperAnimal-Quadruped checkpoints published
@@ -62,12 +61,30 @@ analysis": https://arxiv.org/abs/2203.07436v2
       doi={10.1038/s41467-024-48792-2}
     }
 
-NOT AFFECTED
+SPECIES CLASSIFIER: BSD-3-CLAUSE VIA TORCHVISION
 
     assets/models/species_classifier_float16.tflite
 
-is converted from torchvision's MobileNet_V3_Small_Weights.IMAGENET1K_V1, which
-is BSD-3-Clause and carries no non-commercial restriction.
+is a format conversion of torchvision's pretrained MobileNetV3-Small,
+MobileNet_V3_Small_Weights.IMAGENET1K_V1
+(https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth),
+Copyright (c) Soumith Chintala 2016 and the torchvision contributors, licensed
+under the BSD 3-Clause License (see LICENSES/BSD-3-Clause-torchvision.txt).
+
+Modification: converted from PyTorch to TensorFlow Lite (PyTorch -> ONNX ->
+onnx2tf -> float16 TFLite) by Hugo Cornellier. The weights were not retrained
+or fine-tuned; float16 storage changes their precision only.
+
+torchvision notes that pretrained weights may carry terms from their training
+data (ImageNet); check your use. In its words: "The pre-trained models provided
+in this library may have their own licenses or terms and conditions derived
+from the dataset used for training. It is your responsibility to determine
+whether you have permission to use the models for your use case."
+(https://docs.pytorch.org/vision/stable/models.html). These weights were
+trained on ImageNet-1k (ILSVRC 2012), whose images are provided under the
+ImageNet terms of access (https://image-net.org/download.php).
+
+THIS PACKAGE'S OWN DATA
 
     assets/models/species_mapping.json
 

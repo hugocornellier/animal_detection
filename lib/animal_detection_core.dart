@@ -7,3 +7,4 @@
 library;
 
 export 'src/animal_detector_core.dart' show AnimalDetectorCore;
+export 'src/model_loading/animal_detection_model_loading.dart';
