@@ -258,6 +258,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Provide unzip for flutter-action
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          # Windows images from 20261207 no longer have unzip (Git for Windows
+          # dropped it, actions/runner-images#15504), and flutter-action's
+          # setup.sh unzips the Flutter SDK with it on a cache miss
+          # (subosito/flutter-action#408). This stand-in does it with 7-Zip.
+          if command -v unzip > /dev/null; then echo "unzip: $(command -v unzip)"; exit 0; fi
+          shim="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim"
+          cat > "$shim/unzip" <<'SHIM'
+          #!/bin/bash
+          # Stand-in for `unzip [-q] [-o] <archive> -d <dir>`, all flutter-action uses.
+          archive=""; dest="."
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift 2 ;;
+              -*) shift ;;
+              *) archive="$1"; shift ;;
+            esac
+          done
+          mkdir -p "$dest"
+          if [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            exec "/c/Program Files/7-Zip/7z.exe" x -y -bso0 -bsp0 "$archive" "-o$dest"
+          fi
+          exec /c/Windows/System32/tar.exe -xf "$archive" -C "$dest"
+          SHIM
+          chmod +x "$shim/unzip"
+          cygpath -w "$shim" >> "$GITHUB_PATH"
+          echo "unzip stand-in installed in $shim"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel }}
