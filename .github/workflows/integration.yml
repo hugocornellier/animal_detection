@@ -250,13 +250,22 @@ jobs:
           attempt_timeout=2400
           max=5
           poll=5
+          # `flutter test` finds the app's VM service only through a line read
+          # from a simulator log stream it starts together with the launch, and
+          # waits for it with no timeout. If the stream connects after the app
+          # printed the line, the run stalls silently ("0 tests passed" after
+          # the attempt timeout). This xcrun stand-in holds the launch until
+          # the stream is connected (flutter_litert's scripts/ios_simulator_launch).
+          launch_gate="$GITHUB_WORKSPACE/.github/scripts/ios_simulator_launch"
+          export IOS_LAUNCH_GATE_LOG="$RUNNER_TEMP/ios-launch-gate.log"
           for test_file in species_test.dart model_loading_integration_test.dart; do
           ok=0
           for attempt in $(seq 1 "$max"); do
             log="$RUNNER_TEMP/ios-${test_file%.dart}-attempt-$attempt.log"
             rm -f "$log"
             echo "::group::iOS $test_file (attempt $attempt/$max)"
-            flutter test "integration_test/$test_file" \
+            rm -f "$IOS_LAUNCH_GATE_LOG"
+            PATH="$launch_gate:$PATH" flutter test "integration_test/$test_file" \
               -d "$SIMULATOR_UDID" --timeout 600s > "$log" 2>&1 &
             pid=$!
             verdict=""
@@ -270,6 +279,7 @@ jobs:
             done
             kill -TERM "$pid" 2>/dev/null; sleep 30; kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
             cat "$log"
+            cat "$IOS_LAUNCH_GATE_LOG" 2>/dev/null
             echo "::endgroup::"
             # Authoritative: flutter prints its success summary only when the whole
             # suite passed, so a clean pass in the log wins over any timeout/exit verdict.
