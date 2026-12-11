@@ -3,8 +3,8 @@
 
 import 'package:animal_detection/src/animal_model_files.dart';
 import 'package:animal_detection/src/model_loading/animal_detection_model_manifest.dart';
-import 'package:animal_detection/src/model_loading/core/model_usage_scanner.dart';
 import 'package:animal_detection/src/types.dart';
+import 'package:flutter_litert/model_loading_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<String> _sorted(Iterable<String> files) => files.toList()..sort();

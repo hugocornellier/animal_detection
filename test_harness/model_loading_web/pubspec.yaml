@@ -14,6 +14,10 @@ dependencies:
     sdk: flutter
   animal_detection:
     path: ../../
+  flutter_litert:
+    git:
+      url: https://github.com/hcornellier/flutter_litert.git
+      ref: 8f7fe8d327814c7fcca1b85f81d1ad681c5f8029
 
 dev_dependencies:
   flutter_lints: ^6.0.0
