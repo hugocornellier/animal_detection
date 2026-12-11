@@ -1,6 +1,6 @@
 name: animal_detection
 description: "On-device animal detection, species classification, and body pose estimation using LiteRT (formerly TensorFlow Lite)."
-version: 5.0.0
+version: 5.0.1
 repository: https://github.com/hugocornellier/animal_detection
 
 topics:
@@ -25,9 +25,6 @@ dependencies:
   # No Dart source imports it; it is a compatibility floor only.
   dartcv4: ^2.3.1
   flutter_litert: ^4.1.1
-  crypto: ^3.0.6
-  http: ^1.3.0
-  path_provider: ^2.1.5
   web: ^1.1.1
 
 dev_dependencies:
