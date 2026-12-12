@@ -17,7 +17,7 @@ dependencies:
   file_selector_macos: ^0.9.5
   opencv_dart: ^2.2.2
   dartcv4: ^2.3.1
-  flutter_litert: ^4.1.1
+  flutter_litert: ^4.4.0
   camera: ^0.12.0
   camera_desktop: ^2.0.0
   sensors_plus: ^6.1.1
@@ -25,6 +25,12 @@ dependencies:
   path_provider: ^2.1.5
 
 dependency_overrides:
+  # CI only, until flutter_litert 4.4.0 is on pub.dev: delete this override
+  # before publishing.
+  flutter_litert:
+    git:
+      url: https://github.com/hcornellier/flutter_litert.git
+      ref: c24d0029b8dedd4e10cac89464e31e14f345acd9
   video_player_avfoundation: 2.9.4
 
 dev_dependencies:
