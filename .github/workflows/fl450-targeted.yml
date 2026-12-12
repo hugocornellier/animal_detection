@@ -189,7 +189,7 @@ jobs:
         run: |
           OUTPUT=$(flutter test integration_test/model_loading_integration_test.dart -d macos 2>&1) || true
           echo "$OUTPUT"
-          if echo "$OUTPUT" | grep -q "Some tests failed" || ! echo "$OUTPUT" | grep -qE "tests passed"; then
+          if echo "$OUTPUT" | grep -qaiE "some tests failed|[1-9][0-9]* tests? failed|passed, [1-9][0-9]* failed|\(failed\)" || ! echo "$OUTPUT" | grep -qaE "All tests passed|[1-9][0-9]* tests? passed"; then
             echo "::error::model_loading_integration_test failed"
             exit 1
           fi
@@ -475,7 +475,7 @@ jobs:
         run: |
           OUTPUT=$(xvfb-run flutter test integration_test/model_loading_integration_test.dart -d linux 2>&1) || true
           echo "$OUTPUT"
-          if echo "$OUTPUT" | grep -q "Some tests failed" || ! echo "$OUTPUT" | grep -qE "tests passed"; then
+          if echo "$OUTPUT" | grep -qaiE "some tests failed|[1-9][0-9]* tests? failed|passed, [1-9][0-9]* failed|\(failed\)" || ! echo "$OUTPUT" | grep -qaE "All tests passed|[1-9][0-9]* tests? passed"; then
             echo "::error::model_loading_integration_test failed"
             exit 1
           fi
@@ -565,7 +565,7 @@ jobs:
         run: |
           OUTPUT=$(flutter test integration_test/model_loading_integration_test.dart -d windows 2>&1) || true
           echo "$OUTPUT"
-          if echo "$OUTPUT" | grep -q "Some tests failed" || ! echo "$OUTPUT" | grep -qE "tests passed"; then
+          if echo "$OUTPUT" | grep -qaiE "some tests failed|[1-9][0-9]* tests? failed|passed, [1-9][0-9]* failed|\(failed\)" || ! echo "$OUTPUT" | grep -qaE "All tests passed|[1-9][0-9]* tests? passed"; then
             echo "::error::model_loading_integration_test failed"
             exit 1
           fi

@@ -20,7 +20,7 @@ dependencies:
   flutter_litert:
     git:
       url: https://github.com/hcornellier/flutter_litert.git
-      ref: 8f7fe8d327814c7fcca1b85f81d1ad681c5f8029
+      ref: 6d1628d27f3664da7e85e973b36e4dd152b1db47
   camera: ^0.12.0
   camera_desktop: ^2.0.0
   sensors_plus: ^6.1.1
