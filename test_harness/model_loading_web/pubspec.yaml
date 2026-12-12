@@ -17,7 +17,7 @@ dependencies:
   flutter_litert:
     git:
       url: https://github.com/hcornellier/flutter_litert.git
-      ref: a3a9a7b01e9427d09b557c9ef09bb122a875fbbc
+      ref: 3a9e73db3dda7d0471c7edcfcdc2dd1ab9dfe5c0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
