@@ -57,6 +57,12 @@ final String huggingFaceHost = AnimalModels.defaultHosts.firstWhere(
 const String _sampleImage = 'integration_test/test_images/cat.jpg';
 const Duration _noHang = Duration(minutes: 3);
 
+/// Each test's own limit. The test package's default of 30 seconds is
+/// shorter than [_noHang]: on a slow Windows runner the first detection took
+/// more than 30 seconds (cat_detection, December 2026), and a test that was
+/// still working failed.
+const Timeout _testTimeout = Timeout(Duration(minutes: 6));
+
 /// Runs the standard detection (body detector, species classifier and
 /// RTMPose on `cat.jpg`, on the CPU as species_test.dart runs it) with
 /// [models] (null: the default, [AnimalModels.bundled]).
@@ -147,19 +153,19 @@ void main() {
       for (final name in names) {
         expectVerified(name, await models.load(name).timeout(_noHang));
       }
-    });
+    }, timeout: _testTimeout);
 
     test('detection works with the bundled models', () async {
       bundledResult = await runDetection(
         AnimalModels.bundled(),
       ).timeout(_noHang);
       expectBaseline(bundledResult!);
-    });
+    }, timeout: _testTimeout);
 
     test('the default (no models argument) is the bundled mode', () async {
       final result = await runDetection(null).timeout(_noHang);
       expectEquivalent(result, bundledResult, 'default');
-    });
+    }, timeout: _testTimeout);
   });
 
   group('B: only the chosen models bundled (--models)', () {
@@ -170,7 +176,7 @@ void main() {
       ).timeout(_noHang);
       expectEquivalent(result, bundledResult, 'B');
       expect(bundle.served.toSet(), detectionModels);
-    });
+    }, timeout: _testTimeout);
 
     test('an unbundled model fails with notBundled and the fix', () async {
       final models = AnimalModels.bundled(
@@ -185,7 +191,7 @@ void main() {
         contains('dart run animal_detection:download_models --models '),
       );
       expect(error.message, contains('- assets/animal_detection/models/'));
-    });
+    }, timeout: _testTimeout);
 
     test('the real asset bundle reports a missing folder clearly', () async {
       final models = AnimalModels.bundled(
@@ -198,7 +204,7 @@ void main() {
         error.message,
         contains('--out assets/animal_detection/not_bundled'),
       );
-    });
+    }, timeout: _testTimeout);
   });
 
   group('C: models downloaded at runtime', () {
@@ -273,7 +279,7 @@ void main() {
       expect(part.existsSync(), isFalse, reason: 'partial download removed');
       expect(foreign.readAsStringSync(), 'kept', reason: 'other file kept');
       foreign.deleteSync();
-    });
+    }, timeout: _testTimeout);
 
     test('clearCache keeps the app files of a cacheDirectory folder', () async {
       // An app folder passed as is, with the app's own files in it.
@@ -310,7 +316,7 @@ void main() {
       // Downloads work again after clearCache.
       expectVerified(testFile, await models.load(testFile).timeout(_noHang));
       expect(fetcher.requests, 2);
-    });
+    }, timeout: _testTimeout);
 
     test('concurrent loads of one file share one download', () async {
       final fetcher = _CountingFetcher();
@@ -324,14 +330,14 @@ void main() {
       for (final bytes in results) {
         expectVerified(testFile, bytes);
       }
-    });
+    }, timeout: _testTimeout);
 
     test('detection works with downloads into a fresh cache', () async {
       final result = await runDetection(
         AnimalModels.download(),
       ).timeout(_noHang);
       expectEquivalent(result, bundledResult, 'C');
-    });
+    }, timeout: _testTimeout);
   });
 
   group('D: bundled, downloaded and excluded together', () {
@@ -362,7 +368,7 @@ void main() {
       final detection = await _failure(runDetection(models));
       expect(detection.reason, ModelErrorReason.notAllowed);
       expect(fetcher.requests, 1, reason: 'excluded: still no network');
-    });
+    }, timeout: _testTimeout);
   });
 
   group('custom loader', () {
@@ -376,7 +382,7 @@ void main() {
       final result = await runDetection(models).timeout(_noHang);
       expectEquivalent(result, bundledResult, 'custom');
       expect(requested.toSet(), detectionModels);
-    });
+    }, timeout: _testTimeout);
 
     test('a failing custom loader surfaces its own error', () async {
       final models = AnimalModels.custom(
@@ -386,7 +392,7 @@ void main() {
         runDetection(models).timeout(_noHang),
         throwsA(predicate((Object e) => '$e'.contains('custom loader failed'))),
       );
-    });
+    }, timeout: _testTimeout);
   });
 
   group('app folder', () {
@@ -445,7 +451,7 @@ void main() {
       await probe.writeAsString('ok', flush: true);
       expect(await probe.readAsString(), 'ok');
       await probe.delete();
-    });
+    }, timeout: _testTimeout);
   });
 
   group('errors and host fallback', () {
@@ -468,7 +474,7 @@ void main() {
       );
       expect(error.message, contains('models.example.com'));
       expect(await models.isAvailable(testFile), isFalse, reason: 'not cached');
-    });
+    }, timeout: _testTimeout);
 
     test('an unreachable first host falls back to Hugging Face', () async {
       final fetcher = _CountingFetcher();
@@ -481,7 +487,7 @@ void main() {
       expect(fetcher.urls, hasLength(2));
       expect(fetcher.urls.first.host, '127.0.0.1');
       expect(fetcher.urls.last.host, 'huggingface.co');
-    });
+    }, timeout: _testTimeout);
 
     test('a 404 on the first host falls back to Hugging Face', () async {
       final fetcher = _CountingFetcher();
@@ -494,7 +500,7 @@ void main() {
       expect(fetcher.urls, hasLength(2));
       expect(fetcher.urls.first.host, 'raw.githubusercontent.com');
       expect(fetcher.urls.last.host, 'huggingface.co');
-    });
+    }, timeout: _testTimeout);
 
     test('a file no configured host carries fails with notFound', () async {
       // The SuperAnimal files are on GitHub only.
@@ -502,7 +508,7 @@ void main() {
       final error = await _failure(models.load(testFile));
       expect(error.reason, ModelErrorReason.notFound);
       expect(error.file, testFile);
-    });
+    }, timeout: _testTimeout);
   });
 }
 
