@@ -1,6 +1,6 @@
 name: animal_detection
 description: "On-device animal detection, species classification, and body pose estimation using LiteRT (formerly TensorFlow Lite)."
-version: 5.0.1
+version: 5.0.2
 repository: https://github.com/hugocornellier/animal_detection
 
 topics:
@@ -24,7 +24,7 @@ dependencies:
   # CMake hook hardcodes a 12.0 deployment target (rejected by Xcode 27).
   # No Dart source imports it; it is a compatibility floor only.
   dartcv4: ^2.3.1
-  flutter_litert: ^4.4.0
+  flutter_litert: ^4.5.0
   web: ^1.1.1
 
 dev_dependencies:
@@ -53,3 +53,10 @@ flutter:
         dartPluginClass: AnimalDetectionDart
       linux:
         dartPluginClass: AnimalDetectionDart
+
+dependency_overrides:
+  # CI only until flutter_litert 4.5.0 is on pub.dev; remove before publishing.
+  flutter_litert:
+    git:
+      url: https://github.com/hcornellier/flutter_litert.git
+      ref: 7a3143e91d18d5689f3143a5485035e9ea1c6823
