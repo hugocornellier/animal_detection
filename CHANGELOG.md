@@ -8,8 +8,9 @@
 * Additions from flutter_litert 4.5.0: `AnimalModels.download()` and
   `AnimalModels.bundledThenDownload()` also take `headerTimeout` (the longest
   wait for a host's response headers) and, on the web, `onCacheWriteFailed`;
-  `AnimalModels` gains `loadFile` (the verified file's path) and `importFile`
-  (checks and adopts a file the app downloaded itself).
+  `AnimalModels` gains `loadFile` (the cached, verified file's path, without
+  holding the file in memory) and `importFile` (checks a file the app
+  downloaded itself and puts it in the cache).
 * Depends on `flutter_litert` ^4.5.0.
 
 ## 5.0.1

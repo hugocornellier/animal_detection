@@ -467,12 +467,13 @@ try {
 }
 ```
 
-`AnimalModelException` extends `ModelException`, which this package also exports. `ModelException`,
-`ModelErrorReason`, `ModelFile` and the other shared names come from the model
-loading core in flutter_litert (see
-[Model loading types for packages](https://pub.dev/packages/flutter_litert#model-loading-types-for-packages)),
-so every detection package that uses it exports the same types and an app can
-import several of these packages without a prefix.
+`AnimalModelException` extends `ModelException`, which this package also exports.
+`ModelException`, `ModelErrorReason`, `ModelFile` and the other shared names
+come from flutter_litert's model loading library (see
+[Model loading types for packages](https://pub.dev/packages/flutter_litert#model-loading-types-for-packages)).
+Detection packages built on flutter_litert 4.5.0 or later all export these same
+types, so an app that imports two of them needs no import prefix for these
+names.
 
 | `reason` | When | What to do |
 |----------|------|------------|
