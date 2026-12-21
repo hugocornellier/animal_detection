@@ -31,10 +31,3 @@ flutter:
     # Filled by `dart run animal_detection:download_models --models ...`
     # (mode B: only the chosen file is bundled).
     - assets/animal_detection/models/
-
-dependency_overrides:
-  # CI only until flutter_litert 4.5.0 is on pub.dev; remove before publishing.
-  flutter_litert:
-    git:
-      url: https://github.com/hcornellier/flutter_litert.git
-      ref: 7a3143e91d18d5689f3143a5485035e9ea1c6823
