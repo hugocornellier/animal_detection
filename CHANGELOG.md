@@ -1,3 +1,22 @@
+## 5.0.2
+
+* Uses the model loading core in flutter_litert 4.5.0; the package's own copy
+  is removed. No breaking change: every public name works as before, and the
+  additions below are new optional parameters and methods.
+* What this brings: a download cut short resumes where it stopped, also after
+  the app restarts, and large files stream to disk while they download instead
+  of being held in memory.
+* Additions from flutter_litert 4.5.0: `AnimalModels.download()` and
+  `AnimalModels.bundledThenDownload()` also take `headerTimeout` (the longest
+  wait for a host's response headers) and, on the web, `onCacheWriteFailed`;
+  `AnimalModels` gains `loadFile` (the cached, verified file's path, without
+  holding the file in memory) and `importFile` (checks a file the app
+  downloaded itself and puts it in the cache).
+* Depends on `flutter_litert` ^4.5.0.
+* Example: camera_desktop 3.0.0. Windows camera overlays are no longer
+  mirrored a second time, since 3.0.0 mirrors Windows frames like macOS and
+  Linux. The live camera keeps asking for BGRA frames on desktop.
+
 ## 5.0.1
 
 * No more `crypto`, `http` or `path_provider` dependency. The SHA-256 check

@@ -467,11 +467,13 @@ try {
 }
 ```
 
-`AnimalModelException` extends `ModelException`, which this package also exports. Each
-detection package has its own copy of `ModelException`, `ModelErrorReason`,
-`ModelFile` and the other shared names, so an app that imports two detection
-packages and uses one of these names imports one of the packages with a
-prefix (`import 'package:cat_detection/cat_detection.dart' as cat;`).
+`AnimalModelException` extends `ModelException`, which this package also exports.
+`ModelException`, `ModelErrorReason`, `ModelFile` and the other shared names
+come from flutter_litert's model loading library (see
+[Model loading types for packages](https://pub.dev/packages/flutter_litert#model-loading-types-for-packages)).
+Detection packages built on flutter_litert 4.5.0 or later all export these same
+types, so an app that imports two of them needs no import prefix for these
+names.
 
 | `reason` | When | What to do |
 |----------|------|------------|
@@ -800,8 +802,8 @@ final animals = await detector.detectFromCameraImage(
 ```
 
 On desktop, the frame's byte order (BGRA or RGBA) is read from
-`CameraImage.format.raw`, so the same call works with camera_desktop 1.x and
-2.x. Pass `isBgra` only to override it.
+`CameraImage.format.raw`, so the same call works with camera_desktop 1.x,
+2.x and 3.x. Pass `isBgra` only to override it.
 
 For lower-level integrations, use `prepareCameraFrame(...)` followed by
 `detectFromCameraFrame(...)`.
