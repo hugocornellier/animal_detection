@@ -1,7 +1,8 @@
 ## 5.0.2
 
 * Uses the model loading core in flutter_litert 4.5.0; the package's own copy
-  is removed. No API change: every public name works as before.
+  is removed. No breaking change: every public name works as before, and the
+  additions below are new optional parameters and methods.
 * What this brings: a download cut short resumes where it stopped, also after
   the app restarts, and large files stream to disk while they download instead
   of being held in memory.
