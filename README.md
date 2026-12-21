@@ -802,8 +802,8 @@ final animals = await detector.detectFromCameraImage(
 ```
 
 On desktop, the frame's byte order (BGRA or RGBA) is read from
-`CameraImage.format.raw`, so the same call works with camera_desktop 1.x and
-2.x. Pass `isBgra` only to override it.
+`CameraImage.format.raw`, so the same call works with camera_desktop 1.x,
+2.x and 3.x. Pass `isBgra` only to override it.
 
 For lower-level integrations, use `prepareCameraFrame(...)` followed by
 `detectFromCameraFrame(...)`.
