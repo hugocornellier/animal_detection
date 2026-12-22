@@ -167,8 +167,11 @@ jobs:
             # Flutter desktop integration tests may exit non-zero even when
             # all tests pass (app process teardown issue). Check the actual
             # test output instead of relying on the exit code alone.
-            if echo "$OUTPUT" | grep -q "Some tests failed" || \
-               ! echo "$OUTPUT" | grep -qE "tests passed"; then
+            # Require a non-zero pass count and no failure marker: the GitHub
+            # reporter prints "0 tests passed, 1 failed." for a file that never
+            # built, and never prints "Some tests failed".
+            if grep -qaiE "((^|[^0-9])0 tests? passed|[1-9][0-9]* tests? failed|some tests failed|passed, [1-9][0-9]* failed)" <<< "$OUTPUT" || \
+               ! grep -qaE "([1-9][0-9]* tests? passed|All tests passed)" <<< "$OUTPUT"; then
               FAILED+=("$f")
               echo "::error::FAILED: $f"
             fi
@@ -537,8 +540,11 @@ jobs:
             # Flutter desktop integration tests may exit non-zero even when
             # all tests pass (app process teardown issue). Check the actual
             # test output instead of relying on the exit code alone.
-            if echo "$OUTPUT" | grep -q "Some tests failed" || \
-               ! echo "$OUTPUT" | grep -qE "tests passed"; then
+            # Require a non-zero pass count and no failure marker: the GitHub
+            # reporter prints "0 tests passed, 1 failed." for a file that never
+            # built, and never prints "Some tests failed".
+            if grep -qaiE "((^|[^0-9])0 tests? passed|[1-9][0-9]* tests? failed|some tests failed|passed, [1-9][0-9]* failed)" <<< "$OUTPUT" || \
+               ! grep -qaE "([1-9][0-9]* tests? passed|All tests passed)" <<< "$OUTPUT"; then
               FAILED+=("$f")
               echo "::error::FAILED: $f"
             fi
@@ -665,8 +671,11 @@ jobs:
             # Flutter desktop integration tests may exit non-zero even when
             # all tests pass (app process teardown issue). Check the actual
             # test output instead of relying on the exit code alone.
-            if echo "$OUTPUT" | grep -q "Some tests failed" || \
-               ! echo "$OUTPUT" | grep -qE "tests passed"; then
+            # Require a non-zero pass count and no failure marker: the GitHub
+            # reporter prints "0 tests passed, 1 failed." for a file that never
+            # built, and never prints "Some tests failed".
+            if grep -qaiE "((^|[^0-9])0 tests? passed|[1-9][0-9]* tests? failed|some tests failed|passed, [1-9][0-9]* failed)" <<< "$OUTPUT" || \
+               ! grep -qaE "([1-9][0-9]* tests? passed|All tests passed)" <<< "$OUTPUT"; then
               FAILED+=("$f")
               echo "::error::FAILED: $f"
             fi
