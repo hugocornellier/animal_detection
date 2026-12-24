@@ -2,6 +2,8 @@
 
 A new Flutter project.
 
+Building for iOS or macOS needs Xcode 26 or later.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
