@@ -281,7 +281,7 @@ class AnimalDetectorCore {
   /// Decodes the image bytes using OpenCV and runs the detection pipeline.
   ///
   /// Returns a list of [Animal] objects. Returns an empty list if image decoding
-  /// fails or no animals are detected.
+  /// fails or no animals are detected. An error from the models is thrown.
   ///
   /// Throws [StateError] if called before [initialize].
   Future<List<Animal>> detect(Uint8List imageBytes) async {
@@ -290,20 +290,23 @@ class AnimalDetectorCore {
         'AnimalDetector not initialized. Call initialize() first.',
       );
     }
+    // Only a failed decode means "no image, so no animals". An error from the
+    // models must reach the caller: an empty list would look like a real answer.
+    final cv.Mat mat;
     try {
-      final mat = cv.imdecode(imageBytes, cv.IMREAD_COLOR);
-      if (mat.isEmpty) return <Animal>[];
-      try {
-        return await detectFromMat(
-          mat,
-          imageWidth: mat.cols,
-          imageHeight: mat.rows,
-        );
-      } finally {
-        mat.dispose();
-      }
-    } catch (e) {
+      mat = cv.imdecode(imageBytes, cv.IMREAD_COLOR);
+    } catch (_) {
       return <Animal>[];
+    }
+    try {
+      if (mat.isEmpty) return <Animal>[];
+      return await detectFromMat(
+        mat,
+        imageWidth: mat.cols,
+        imageHeight: mat.rows,
+      );
+    } finally {
+      mat.dispose();
     }
   }
 

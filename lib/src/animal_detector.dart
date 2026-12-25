@@ -236,6 +236,9 @@ class AnimalDetector {
   }
 
   /// Detects animals from encoded JPEG, PNG, or other OpenCV image bytes.
+  ///
+  /// Returns an empty list when the bytes cannot be decoded as an image or no
+  /// animals are found. An error from the models is thrown, not hidden.
   Future<List<Animal>> detect(Uint8List imageBytes) async {
     final result = await _requireWorker().sendRequest<List<dynamic>>('detect', {
       'bytes': TransferableTypedData.fromList([imageBytes]),
