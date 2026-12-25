@@ -8,6 +8,7 @@ import 'animal_detector_core.dart';
 import 'animal_model_files.dart';
 import 'model_loading/animal_detection_models.dart';
 import 'types.dart';
+import 'util/image_check.dart';
 import 'util/image_utils.dart';
 
 class _AnimalIsolateStartupData {
@@ -237,8 +238,10 @@ class AnimalDetector {
 
   /// Detects animals from encoded JPEG, PNG, or other OpenCV image bytes.
   ///
-  /// Returns an empty list when the bytes cannot be decoded as an image or no
-  /// animals are found. An error from the models is thrown, not hidden.
+  /// Returns an empty list when no animals are found. Throws a [StateError] when the
+  /// bytes cannot be decoded as an image, or when the image is too small or too
+  /// thin (a side under 2 pixels, or one side over 400 times the other). An
+  /// error from the models is thrown, not hidden.
   Future<List<Animal>> detect(Uint8List imageBytes) async {
     final result = await _requireWorker().sendRequest<List<dynamic>>('detect', {
       'bytes': TransferableTypedData.fromList([imageBytes]),
@@ -259,20 +262,20 @@ class AnimalDetector {
     required int imageWidth,
     required int imageHeight,
   }) async {
+    final worker = _requireWorker();
+    checkImageSize(image.cols, image.rows);
+    checkImageSize(imageWidth, imageHeight);
     // Mat.data ignores row stride, so a non-continuous Mat (e.g. an ROI view
     // from region()) would ship scrambled pixels. Pack it into a continuous
     // copy first; TransferableTypedData.fromList copies the bytes
     // synchronously, so the clone can be disposed immediately after.
     final cv.Mat src = image.isContinuous ? image : image.clone();
-    final result = await _requireWorker().sendRequest<List<dynamic>>(
-      'detectMat',
-      {
-        'bytes': TransferableTypedData.fromList([src.data]),
-        'width': imageWidth,
-        'height': imageHeight,
-        'matType': src.type.value,
-      },
-    );
+    final result = await worker.sendRequest<List<dynamic>>('detectMat', {
+      'bytes': TransferableTypedData.fromList([src.data]),
+      'width': imageWidth,
+      'height': imageHeight,
+      'matType': src.type.value,
+    });
     if (!identical(src, image)) src.dispose();
     return _deserializeAnimals(result);
   }
@@ -285,7 +288,9 @@ class AnimalDetector {
     CameraFrame frame, {
     int? maxDim,
   }) async {
-    final result = await _requireWorker().sendRequest<List<dynamic>>(
+    final worker = _requireWorker();
+    checkImageSize(frame.visibleWidth, frame.visibleHeight);
+    final result = await worker.sendRequest<List<dynamic>>(
       'detectCameraFrame',
       cameraFrameRpcFields(frame, {'maxDim': maxDim}),
     );

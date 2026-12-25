@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:flutter_litert/flutter_litert.dart';
@@ -126,13 +127,16 @@ class ImageUtils {
       targetWidth: targetSize,
       targetHeight: targetSize,
     );
-    final resized = cv.resize(src, (params.newWidth, params.newHeight));
+    // A very thin crop rounds to a side of zero pixels, which OpenCV refuses.
+    final newWidth = math.max(1, params.newWidth);
+    final newHeight = math.max(1, params.newHeight);
+    final resized = cv.resize(src, (newWidth, newHeight));
     final padded = cv.copyMakeBorder(
       resized,
       params.padTop,
-      params.padBottom,
+      targetSize - newHeight - params.padTop,
       params.padLeft,
-      params.padRight,
+      targetSize - newWidth - params.padLeft,
       cv.BORDER_CONSTANT,
       value: cv.Scalar.black,
     );

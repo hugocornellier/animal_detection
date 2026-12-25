@@ -39,7 +39,114 @@ void main() {
         ),
       ),
     );
-    // Bytes that are no image still mean "no animals".
-    expect(await core.detect(Uint8List.fromList([0, 1, 2, 3])), isEmpty);
+  });
+
+  // OpenCV and the models must never see an image they cannot use: an error
+  // inside OpenCV ends the app on some Linux systems. Each case is its own test.
+  group('unusable images', () {
+    final detector = AnimalDetector();
+    late Uint8List photo;
+
+    setUpAll(() async {
+      final file = await rootBundle.load(
+        'integration_test/test_images/cat.jpg',
+      );
+      photo = file.buffer.asUint8List();
+      await detector.initialize();
+    });
+    tearDownAll(detector.dispose);
+
+    cv.Mat blank(int width, int height) =>
+        cv.Mat.zeros(height, width, cv.MatType.CV_8UC3);
+
+    Uint8List encoded(String type, int width, int height) {
+      final mat = blank(width, height);
+      final (_, bytes) = cv.imencode(type, mat);
+      mat.dispose();
+      return bytes;
+    }
+
+    Future<List<Animal>> detectMat(cv.Mat mat) => detector.detectFromMat(
+      mat,
+      imageWidth: mat.cols,
+      imageHeight: mat.rows,
+    );
+
+    Matcher throwsWith(String text) => throwsA(
+      isA<StateError>().having((e) => e.message, 'message', contains(text)),
+    );
+
+    final undecodable = <String, Uint8List Function()>{
+      'bytes that are no image': () => Uint8List.fromList([0, 1, 2, 3, 4, 5]),
+      'a JPEG cut off in its header': () =>
+          encoded('.jpg', 64, 64).sublist(0, 100),
+      'a JPEG cut off halfway': () {
+        final jpeg = encoded('.jpg', 640, 480);
+        return jpeg.sublist(0, jpeg.length ~/ 2);
+      },
+      'empty bytes': () => Uint8List(0),
+    };
+    for (final MapEntry(key: name, value: bytes) in undecodable.entries) {
+      testWidgets('$name: a clear error', (_) async {
+        await expectLater(
+          detector.detect(bytes()),
+          throwsWith('could not be decoded'),
+        );
+      });
+    }
+
+    const badSizes = [
+      (1, 1),
+      (1, 500),
+      (500, 1),
+      (1, 2000),
+      (2000, 1),
+      (2, 801),
+    ];
+    for (final (width, height) in badSizes) {
+      testWidgets('$width x $height: a clear error', (_) async {
+        await expectLater(
+          detector.detect(encoded('.png', width, height)),
+          throwsWith('too small or too thin'),
+        );
+        final mat = blank(width, height);
+        addTearDown(mat.dispose);
+        await expectLater(detectMat(mat), throwsWith('too small or too thin'));
+        await expectLater(
+          detector.detectFromCameraFrame(
+            CameraFrame(
+              bytes: Uint8List(width * height * 4),
+              width: width,
+              height: height,
+              strideCols: width,
+              conversion: CameraFrameConversion.bgra2bgr,
+            ),
+          ),
+          throwsWith('too small or too thin'),
+        );
+      });
+    }
+
+    testWidgets('an empty Mat: a clear error', (_) async {
+      final mat = cv.Mat.empty();
+      addTearDown(mat.dispose);
+      await expectLater(detectMat(mat), throwsWith('too small or too thin'));
+    });
+
+    for (final (width, height) in const [(2, 2), (2, 800), (800, 2)]) {
+      testWidgets('$width x $height: the smallest that works', (_) async {
+        await expectLater(
+          detector.detect(encoded('.png', width, height)),
+          completes,
+        );
+        final mat = blank(width, height);
+        addTearDown(mat.dispose);
+        await expectLater(detectMat(mat), completes);
+      });
+    }
+
+    testWidgets('the detector still works after all of these', (_) async {
+      expect(await detector.detect(photo), isNotEmpty);
+    });
   });
 }
