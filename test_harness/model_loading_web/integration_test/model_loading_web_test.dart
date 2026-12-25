@@ -22,8 +22,9 @@ import 'package:animal_detection/src/model_loading/animal_detection_model_loadin
 import 'package:flutter/foundation.dart';
 import 'package:flutter_litert/model_loading.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:web/web.dart' as web;
+
+import 'web_test_reporting.dart';
 
 /// The one file the harness bundles (GitHub only).
 const String bundledFile = 'superanimal_ssdlite_float16.tflite';
@@ -71,7 +72,7 @@ void expectVerified(String name, Uint8List bytes) {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  reportTestsToDriver();
 
   Future<void> clearDownloads() => AnimalModels.download().clearCache();
 
