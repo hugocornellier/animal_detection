@@ -48,6 +48,12 @@ final String huggingFaceHost = AnimalModels.defaultHosts.firstWhere(
   (host) => host.contains('huggingface.co'),
 );
 
+/// The server of this app. It has the bundled file, which GitHub alone has
+/// otherwise, for when GitHub answers with errors for minutes.
+final String ownHost = Uri.base
+    .resolve('assets/assets/animal_detection/models')
+    .toString();
+
 /// The default hosts with Hugging Face first. The others are asked when it
 /// does not answer.
 final List<String> huggingFaceFirst = {
@@ -127,6 +133,7 @@ void main() {
       final fetcher = _CountingFetcher();
       final models = AnimalModels.download(
         attemptsPerHost: _attempts,
+        hosts: [...AnimalModels.defaultHosts, ownHost],
         fetcher: fetcher,
       );
       final names = [bundledFile, downloadFile];
@@ -154,7 +161,11 @@ void main() {
       // The first default web host is raw.githubusercontent.com. Hugging
       // Face follows when that does not answer.
       expect(fetcher.hosts.first, 'raw.githubusercontent.com');
-      expect(fetcher.notFound, isEmpty);
+      // Hugging Face does not have the bundled file: a 404 when it is asked.
+      expect(
+        fetcher.notFound.map((u) => u.host),
+        anyOf(isEmpty, ['huggingface.co']),
+      );
       expect(fetcher.downloads, unorderedEquals(names));
       expect(await models.missing(names), isEmpty);
 
@@ -187,12 +198,12 @@ void main() {
         fetcher: fetcher,
       );
       final results = await Future.wait([
-        models.load(bundledFile),
-        models.load(bundledFile),
+        models.load(downloadFile),
+        models.load(downloadFile),
       ]).timeout(_noHang);
-      expect(fetcher.downloads, [bundledFile]);
+      expect(fetcher.downloads, [downloadFile]);
       for (final bytes in results) {
-        expectVerified(bundledFile, bytes);
+        expectVerified(downloadFile, bytes);
       }
     }, timeout: _networkTimeout);
   });
