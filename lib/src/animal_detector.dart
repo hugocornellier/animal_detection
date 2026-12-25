@@ -284,12 +284,15 @@ class AnimalDetector {
   ///
   /// Colour conversion, optional rotation/downscaling, and inference all run
   /// in this detector's worker isolate.
+  ///
+  /// Throws a [StateError] when the frame is too small or too thin, or when
+  /// scaling it down to [maxDim] would make it so.
   Future<List<Animal>> detectFromCameraFrame(
     CameraFrame frame, {
     int? maxDim,
   }) async {
     final worker = _requireWorker();
-    checkImageSize(frame.visibleWidth, frame.visibleHeight);
+    checkFrameSize(frame, maxDim);
     final result = await worker.sendRequest<List<dynamic>>(
       'detectCameraFrame',
       cameraFrameRpcFields(frame, {'maxDim': maxDim}),

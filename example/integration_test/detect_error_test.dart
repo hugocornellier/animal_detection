@@ -72,6 +72,18 @@ void main() {
       imageHeight: mat.rows,
     );
 
+    Future<List<Animal>> detectFrame(int width, int height, {int? maxDim}) =>
+        detector.detectFromCameraFrame(
+          CameraFrame(
+            bytes: Uint8List(width * height * 4),
+            width: width,
+            height: height,
+            strideCols: width,
+            conversion: CameraFrameConversion.bgra2bgr,
+          ),
+          maxDim: maxDim,
+        );
+
     Matcher throwsWith(String text) => throwsA(
       isA<StateError>().having((e) => e.message, 'message', contains(text)),
     );
@@ -113,15 +125,7 @@ void main() {
         addTearDown(mat.dispose);
         await expectLater(detectMat(mat), throwsWith('too small or too thin'));
         await expectLater(
-          detector.detectFromCameraFrame(
-            CameraFrame(
-              bytes: Uint8List(width * height * 4),
-              width: width,
-              height: height,
-              strideCols: width,
-              conversion: CameraFrameConversion.bgra2bgr,
-            ),
-          ),
+          detectFrame(width, height),
           throwsWith('too small or too thin'),
         );
       });
@@ -133,6 +137,26 @@ void main() {
       await expectLater(detectMat(mat), throwsWith('too small or too thin'));
     });
 
+    testWidgets('a 0 x 0 camera frame: a clear error', (_) async {
+      await expectLater(detectFrame(0, 0), throwsWith('too small or too thin'));
+    });
+
+    // A size that is fine by itself, but scaled down a side has 0 pixels left.
+    for (final (width, height, maxDim) in const [
+      (2, 800, 320),
+      (800, 2, 320),
+      (640, 480, 1),
+      (640, 480, 0),
+    ]) {
+      testWidgets('a $width x $height camera frame scaled to $maxDim: a clear '
+          'error', (_) async {
+        await expectLater(
+          detectFrame(width, height, maxDim: maxDim),
+          throwsWith('scaled down to a longest side of $maxDim'),
+        );
+      });
+    }
+
     for (final (width, height) in const [(2, 2), (2, 800), (800, 2)]) {
       testWidgets('$width x $height: the smallest that works', (_) async {
         await expectLater(
@@ -142,6 +166,7 @@ void main() {
         final mat = blank(width, height);
         addTearDown(mat.dispose);
         await expectLater(detectMat(mat), completes);
+        await expectLater(detectFrame(width, height, maxDim: 800), completes);
       });
     }
 

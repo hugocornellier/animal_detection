@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter_litert/native.dart' show CameraFrame;
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 /// Shortest side, in pixels, of an image the detector accepts.
@@ -27,6 +28,23 @@ void checkImageSize(int width, int height) {
     'The image is too small or too thin: $width x $height pixels. Each side '
     'must be at least $_minSide pixels, and the long side at most $_maxAspect '
     'times the short side.',
+  );
+}
+
+/// Throws a [StateError] when [frame] is too small or too thin, or when scaling
+/// it down to [maxDim] leaves too little of it.
+void checkFrameSize(CameraFrame frame, int? maxDim) {
+  checkImageSize(frame.visibleWidth, frame.visibleHeight);
+  final longSide = math.max(frame.width, frame.height);
+  if (maxDim == null || longSide <= maxDim) return;
+  // The same sizes as `ImageUtils.cameraFrameToBgrMat`.
+  final scale = maxDim / longSide;
+  final width = (frame.width * scale).toInt();
+  final height = (frame.height * scale).toInt();
+  if (isUsableImageSize(width, height)) return;
+  throw StateError(
+    'The image is too small or too thin: ${frame.width} x ${frame.height} '
+    'pixels, scaled down to a longest side of $maxDim.',
   );
 }
 
