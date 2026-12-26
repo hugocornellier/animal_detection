@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_litert/native.dart' show Accelerator, Precision;
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'types.dart';
+import 'util/image_check.dart';
 import 'util/image_utils.dart';
 import 'animal_model_files.dart';
 import 'model_loading/animal_detection_models.dart';
@@ -280,30 +281,26 @@ class AnimalDetectorCore {
   ///
   /// Decodes the image bytes using OpenCV and runs the detection pipeline.
   ///
-  /// Returns a list of [Animal] objects. Returns an empty list if image decoding
-  /// fails or no animals are detected.
+  /// Returns a list of [Animal] objects, empty if no animals are detected. An
+  /// error from the models is thrown.
   ///
-  /// Throws [StateError] if called before [initialize].
+  /// Throws [StateError] if called before [initialize], or if the bytes cannot
+  /// be decoded or the image is too small or too thin.
   Future<List<Animal>> detect(Uint8List imageBytes) async {
     if (!_isInitialized) {
       throw StateError(
         'AnimalDetector not initialized. Call initialize() first.',
       );
     }
+    final mat = decodeImage(imageBytes);
     try {
-      final mat = cv.imdecode(imageBytes, cv.IMREAD_COLOR);
-      if (mat.isEmpty) return <Animal>[];
-      try {
-        return await detectFromMat(
-          mat,
-          imageWidth: mat.cols,
-          imageHeight: mat.rows,
-        );
-      } finally {
-        mat.dispose();
-      }
-    } catch (e) {
-      return <Animal>[];
+      return await detectFromMat(
+        mat,
+        imageWidth: mat.cols,
+        imageHeight: mat.rows,
+      );
+    } finally {
+      mat.dispose();
     }
   }
 
@@ -324,6 +321,7 @@ class AnimalDetectorCore {
         'AnimalDetector not initialized. Call initialize() first.',
       );
     }
+    checkImageSize(image.cols, image.rows);
 
     // Stage 1: SSD body detection
     final detections = await _bodyDetector!.detect(

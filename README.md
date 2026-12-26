@@ -491,7 +491,7 @@ Other errors:
 | Exception | When |
 |-----------|------|
 | `ArgumentError` | A name that is not a file of the package (in `allowedModels`, `load`, `missing`, `download`, `isAvailable` or `remove`), or `attemptsPerHost` below 1 or a `timeout` that is not positive. |
-| `StateError` | `detect()` or `detectFromMat()` called before `initialize()`. |
+| `StateError` | `detect()` or `detectFromMat()` called before `initialize()`, or a model or image processing error during detection (the message holds the original error). |
 
 ### Platform notes for runtime downloads
 
@@ -833,7 +833,13 @@ and [Where downloads are stored](#where-downloads-are-stored).
 
 Model loading errors are described in [Errors](#errors).
 
-If image decoding fails or no animals are detected, `detect()` returns an empty list.
+If no animals are detected, `detect()` returns an empty list.
+
+Every error during detection is thrown as a `StateError`, so an empty list
+never hides a failed model or an unusable image. That includes bytes that cannot
+be decoded and images that are too small or too thin (a side under 2 pixels, or
+one side over 400 times the other). In a loop over many images or camera frames, catch
+it per image: the detector stays usable for the next one.
 
 ## Credits
 
